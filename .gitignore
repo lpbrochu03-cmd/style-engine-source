@@ -28,6 +28,12 @@ venv/
 .venv/
 *.egg-info/
 
+# Build output from build_share.py. Generated from index.html, so committing it
+# means it can silently go stale. The exception is docs/ — GitHub Pages can only
+# serve a repo's root or its docs/ folder, so that one has to be committed if
+# you deploy that way: `python build_share.py docs`.
+share/
+
 # Test and tooling scratch
 .playwright-mcp/
 .pytest_cache/

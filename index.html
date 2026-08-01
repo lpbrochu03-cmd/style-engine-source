@@ -1496,7 +1496,7 @@ function describeVoice(p){
 
 function renderVoice(){
   const p = ACTIVE_PROFILE;
-  if (!p) return;
+  if (!p || !$("#cmVoice")) return;      // share build ships without Compose
   $("#cmVoice").innerHTML = `<div class="voice-list">${describeVoice(p).map(t =>
     `<div class="voice-item"><span class="dot2"></span><span>${esc(t)}</span></div>`).join("")}</div>`;
   $("#composeProvenance").innerHTML = p.source === "example"
@@ -1605,6 +1605,7 @@ function toggleQuestion(){
 }
 
 function wireCompose(){
+  if (!$("#cmBuild")) return;            // share build ships without Compose
   $("#cmBuild").addEventListener("click", draftIt);
   $("#cmType").addEventListener("change", toggleQuestion);
   toggleQuestion();
@@ -1752,6 +1753,23 @@ function wire(){
     document.documentElement.setAttribute("data-theme", next);
   });
 }
+/* ================= share build =================
+   The copy that goes on a static host has no backend behind it. Two panels are
+   sample data and one needs a server that isn't there, so the shared page drops
+   all three rather than showing a stranger somebody else's homework or a
+   terminal command they can't run. build_share.py sets the flag; the app you
+   run locally is untouched, and deleting the flag brings everything back. */
+function applyShareMode(){
+  if (!window.STYLE_ENGINE_SHARE) return;
+  ["queue", "prep", "compose"].forEach(name => {
+    document.querySelector(`.nav button[data-panel="${name}"]`)?.remove();
+    document.querySelector(`.panel[data-panel="${name}"]`)?.remove();
+  });
+  const note = document.querySelector(".rail-note");
+  if (note) note.textContent = "Reads your own writing and reports what it finds. Everything happens in this tab — nothing is uploaded, stored, or sent anywhere.";
+}
+
+applyShareMode();
 wire();
 // Ask the server whether anything is being sold, finish any checkout the
 // visitor is coming back from, then offer whatever profile it already holds

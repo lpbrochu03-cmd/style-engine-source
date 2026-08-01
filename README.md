@@ -3,6 +3,22 @@
 Reads a corpus of your own schoolwork and reports the patterns it finds in your
 writing. Nothing is generated; nothing is submitted anywhere.
 
+## Sending it to someone
+
+```
+python build_share.py            # writes share/index.html
+python build_share.py docs       # for GitHub Pages, which serves root or docs/
+```
+
+One file, no server, no keys, no dependencies — drop the folder on any static
+host. The Mirror computes in the browser and Draft Feedback falls back to its
+in-browser scoring, so the shared page works with nothing behind it.
+
+It drops the Assignments and Test Prep panels, which are sample data, and
+Compose, which needs a server holding a Claude API key. A stranger clicking a
+tab and finding someone else's Health homework concludes the app is broken; the
+Mirror is the pitch, so the shared build is only the parts that actually run.
+
 ## Front door — works on anyone's export, no account
 
 ```
