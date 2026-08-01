@@ -39,6 +39,11 @@ PERSONAL = {
 
 EXCLUDED = GROUP_WORK | PERSONAL
 
+# Classroom prepends the student's name to every submission, so the demo corpus
+# is filtered by name prefix. This is the name the local demo files carry —
+# change it to yours, or pass `prefix=` and leave this alone.
+DEMO_OWNER = "Sam Reyes"
+
 # Verbs a worksheet opens an instruction with. A student answering rarely
 # starts a sentence this way; a teacher assigning work almost always does.
 IMPERATIVES = (
@@ -212,11 +217,11 @@ def segment_paths(
 
 def load_corpus_result(
     corpus_dir: Path,
-    prefix: str = "Lucas Brochu",
+    prefix: str = DEMO_OWNER,
     exclude: set[str] | None = EXCLUDED,
     use_llm: bool = True,
 ):
-    """Luke's validated demo corpus, segmented the most accurate way available.
+    """The validated demo corpus, segmented the most accurate way available.
 
     Returns an llm_segment.SegmentResult, so the caller can report which method
     produced the numbers — the model and the rules don't agree exactly, and a
@@ -237,7 +242,7 @@ def load_corpus_result(
 
 def load_corpus(
     corpus_dir: Path,
-    prefix: str = "Lucas Brochu",
+    prefix: str = DEMO_OWNER,
     exclude: set[str] | None = EXCLUDED,
     use_llm: bool = True,
 ) -> list[Segmented]:

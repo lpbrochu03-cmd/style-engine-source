@@ -1,6 +1,6 @@
 """Turn a segmented corpus into the profile the dashboard renders.
 
-One code path builds the numbers, whether they come from Luke's demo corpus or
+One code path builds the numbers, whether they come from the demo corpus or
 someone else's dropped-in export. The dashboard never sees invented data.
 """
 

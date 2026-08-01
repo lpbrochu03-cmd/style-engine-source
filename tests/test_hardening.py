@@ -88,7 +88,7 @@ check("license key wins over client id",
       store.owner_id("se_licensekey123456", "alice-browser-id-0001")
       == store.owner_id("se_licensekey123456", "other-browser-9999"))
 
-prof = {"owner": "Luke", "documents": 50, "words": 5500, "mean_sentence": 11.7,
+prof = {"owner": "Sam Reyes", "documents": 50, "words": 5500, "mean_sentence": 11.7,
         "burstiness": 0.62, "mtld": 44.1, "verdict_first_rate": 0.24,
         "samples": ["I think he was wrong.", "That is the whole point."]}
 saved = store.save_profile(alice, prof)
@@ -120,8 +120,8 @@ check("forget removes history too", store.snapshots(alice) == [])
 
 legacy = TMP / "snapshots.json"
 legacy.write_text(json.dumps([
-    {"owner": "Luke", "documents": 50, "words": 5500, "mean_sentence": 11.7, "at": "2026-07-30T12:00:00"},
-    {"owner": "Luke", "documents": 51, "words": 5600, "mean_sentence": 11.9, "at": "2026-07-31T12:00:00"},
+    {"owner": "Sam Reyes", "documents": 50, "words": 5500, "mean_sentence": 11.7, "at": "2026-07-30T12:00:00"},
+    {"owner": "Sam Reyes", "documents": 51, "words": 5600, "mean_sentence": 11.9, "at": "2026-07-31T12:00:00"},
 ]), encoding="utf-8")
 legacy_owner = store.owner_id(client_id="legacy-local-snapshots")
 check("legacy import reads the old file", store.import_legacy_snapshots(legacy, legacy_owner) == 2)

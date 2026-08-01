@@ -43,3 +43,6 @@ share/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Built by the Pages workflow (build_share.py site)
+site/

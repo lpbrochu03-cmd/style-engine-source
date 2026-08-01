@@ -918,7 +918,7 @@ function docxXmlToText(xml){
   }).join("\n");
 }
 
-/* ================= baked example (Luke's validated profile.json) ================= */
+/* ================= baked example (a validated profile.json) ================= */
 const EXAMPLE = {
   source:"example", documents:35, words:5559, sentences:474, mean_sentence:11.7, median_sentence:10,
   stdev_sentence:8.2, shortest:1, longest:56, burstiness:0.6, mtld:77, mean_word_length:4.72, rare_word_rate:5.7, verdict_first_rate:24,
@@ -932,7 +932,11 @@ const EXAMPLE = {
 
 /* ================= draft feedback (Grammarly-style, on your own words) ================= */
 const WEAK = ["really","very","kind of","super","a lot of","a lot","good","bad","stuff","things","thing","nice","big","totally","basically","actually"];
-const LUKE_DRAFT = "Charlie starts out as kind of an outsider, but then he actually finds some really good friends, which shows he can connect with people even when it's hard. When things got tough, he mostly just tried to ignore them. Writing to his friend was super important for him. We also learn he has PTSD, and that explains a lot about why he acts the way he does.";
+// Invented, not anyone's real submitted work — but written to carry the exact
+// weaknesses the panel is meant to catch: hedges ("kind of", "actually"),
+// intensifiers standing in for evidence ("really", "super"), a vague noun
+// ("things"), and a claim in the last sentence with nothing supporting it.
+const SAMPLE_DRAFT = "The narrator starts out as kind of a loner, but then he actually makes some really good friends, which shows he can connect with people even when it's hard. When things got difficult, he mostly just tried to ignore them. Writing letters was super important to him. We also learn there is a lot he never told anyone, and that explains why he acts the way he does.";
 
 function analyzeDraft(text){
   const sents = sentencesOf(text);
@@ -1737,7 +1741,7 @@ function wire(){
   $("#forgetBtn").addEventListener("click", forgetSaved);
 
   $("#fbCheck").addEventListener("click", ()=>{ checkDraft($("#fbBox").value.trim()); });
-  $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = LUKE_DRAFT; checkDraft(LUKE_DRAFT); });
+  $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = SAMPLE_DRAFT; checkDraft(SAMPLE_DRAFT); });
   wireCompose();
 
   document.querySelectorAll(".nav button").forEach(btn=> btn.addEventListener("click", ()=>{

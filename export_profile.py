@@ -18,6 +18,7 @@ from pathlib import Path
 
 from demo import DEFAULT_CORPUS
 from profile_builder import build_profile
+from segment import DEMO_OWNER
 from segment import load_corpus_result
 
 
@@ -31,7 +32,7 @@ def main(argv: list[str]) -> int:
         print(f"no documents survived segmentation in {corpus_dir}", file=sys.stderr)
         return 1
 
-    payload = build_profile(result.docs, owner="Lucas Brochu", segmentation=result.method)
+    payload = build_profile(result.docs, owner=DEMO_OWNER, segmentation=result.method)
 
     out = Path(__file__).parent / "profile.json"
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")

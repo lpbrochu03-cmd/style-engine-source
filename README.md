@@ -65,7 +65,7 @@ drops classmates' shared files. When no name dominates — a personal Takeout,
 already single-author — it uses every document. A wrong `--name` falls back to
 using everything rather than failing.
 
-## Text demo (Luke's validated corpus)
+## Text demo (the validated corpus)
 
 ```
 python demo.py [corpus_dir]
@@ -73,7 +73,7 @@ python demo.py [corpus_dir]
 
 `corpus_dir` is a folder of `.docx` files exported from Google Drive. Defaults
 to the extracted Drive dump in the session scratchpad. Unlike the front door,
-this applies Luke's specific exclusions (group work, personal reflections), so
+this applies that corpus's specific exclusions (group work, personal reflections), so
 it reproduces the exact numbers behind the dashboard.
 
 ## How it works
@@ -132,8 +132,9 @@ The tolerances are one-sided on purpose. A message plainer, shorter and less
 comma-heavy than your schoolwork is just a text message; one that is fancier,
 longer and flatter is generated prose wearing your name. Read the score as *how
 far this drifted toward machine writing*, not *how identical this is to you*.
-On the corpus behind the demo: his own held-out writing scores 82, a plain
-message in his register 93, clean formal prose 48, a stock AI business email 0.
+On the corpus behind the demo: the writer's own held-out writing scores 82, a
+plain message in their register 93, clean formal prose 48, a stock AI business
+email 0.
 It also flags the phrases that give generated text away — "I hope this finds you
 well", "Moreover", "delve", the "not just X, but Y" swell.
 

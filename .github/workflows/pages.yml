@@ -1,0 +1,57 @@
+# Publishes the static Mirror to GitHub Pages on every push to main.
+#
+# The site is rebuilt here rather than served from a committed folder, so the
+# page on the internet can't drift from index.html — there's no "forgot to run
+# the build" failure mode.
+#
+# `enablement: true` on configure-pages turns Pages on via the API the first
+# time this runs, so there's no settings page to visit before it works.
+name: Deploy the Mirror to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# A queued run is always newer than the one it's waiting behind, but never
+# cancel a deploy already in progress — that can leave Pages half-updated.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # No dependencies: build_share.py is stdlib only.
+      - name: Build the static page
+        run: python build_share.py site
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
