@@ -22,6 +22,7 @@ Then `http://localhost:8000/health` should return `{"ok": true}`.
 ```
 python ../tests/test_hardening.py     # rate limits, the store, licenses, email
 python ../tests/test_api.py           # the endpoints, through FastAPI's TestClient
+python ../tests/test_billing_flow.py  # the subscription lifecycle (needs Stripe keys)
 ```
 
 Neither reaches Stripe, Resend, or Claude: the API test switches billing on with

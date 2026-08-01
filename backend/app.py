@@ -49,6 +49,29 @@ from llm_segment import segment_best
 from profile_builder import build_profile
 from segment import detect_owner
 
+def load_env_file(path: Path) -> None:
+    """Read `backend/.env` into the environment, if it exists.
+
+    Twelve lines instead of a dependency, and it means the Stripe and Resend
+    keys live in one gitignored file rather than in whichever shell you happened
+    to start the server from.
+
+    **Anything already in the real environment wins.** A variable set in your
+    shell is the one that takes effect, so a stale export can quietly override
+    this file — if a value here doesn't seem to apply, that's why.
+    """
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+load_env_file(HERE / ".env")
+
 app = FastAPI(title="Style Engine API")
 
 
@@ -293,6 +316,32 @@ def profiles_forget(
     return {"deleted": store.forget(require_owner(x_license_key, x_client_id))}
 
 
+def anthropic_client():
+    """The SDK and a client, or a clear HTTP error saying why not.
+
+    `Anthropic()` constructs happily with no credentials and only fails when a
+    request is actually sent — with a `TypeError`, not an API error. Unchecked,
+    a server missing its key answers every paid call with a 500 and a stack
+    trace, which reads as "the app is broken" rather than "this server isn't
+    finished being set up". So the check happens here, once, up front.
+    """
+    try:
+        import anthropic
+    except ModuleNotFoundError:
+        raise HTTPException(500, "The anthropic SDK isn't installed on the server.")
+    try:
+        client = anthropic.Anthropic()
+    except Exception as exc:
+        raise HTTPException(500, f"No API credentials — set ANTHROPIC_API_KEY. ({exc})")
+    if not (getattr(client, "api_key", None) or getattr(client, "auth_token", None)):
+        raise HTTPException(
+            503,
+            "This server has no Claude API key set, so Compose and Draft Feedback "
+            "can't run. The Style Mirror still works — it needs no key.",
+        )
+    return anthropic, client
+
+
 class ComposeReq(BaseModel):
     profile: dict
     intent: str
@@ -314,14 +363,7 @@ def compose_draft(
     # After the entitlement check, so a rate limit is something a paying user
     # hits and a stranger never reaches.
     enforce("compose", request, x_license_key, x_client_id)
-    try:
-        import anthropic
-    except ModuleNotFoundError:
-        raise HTTPException(500, "The anthropic SDK isn't installed on the server.")
-    try:
-        client = anthropic.Anthropic()
-    except Exception as exc:
-        raise HTTPException(500, f"No API credentials — set ANTHROPIC_API_KEY. ({exc})")
+    anthropic, client = anthropic_client()
 
     system = compose.build_system_prompt(compose.describe_voice(req.profile))
     args = SimpleNamespace(
@@ -428,14 +470,7 @@ def feedback(
     enforce("feedback", request, x_license_key, x_client_id)
     import json
 
-    try:
-        import anthropic
-    except ModuleNotFoundError:
-        raise HTTPException(500, "The anthropic SDK isn't installed on the server.")
-    try:
-        client = anthropic.Anthropic()
-    except Exception as exc:
-        raise HTTPException(500, f"No API credentials — set ANTHROPIC_API_KEY. ({exc})")
+    anthropic, client = anthropic_client()
 
     try:
         resp = client.messages.create(

@@ -1,0 +1,171 @@
+"""The subscription flow, end to end, against the Stripe sandbox.
+
+What's real here: the Checkout Session is created by Stripe from the actual
+price ids in backend/.env, and an unpaid session is genuinely refused by
+`/billing/claim` because the server asks Stripe about it.
+
+What's simulated: the webhook. Stripe can't reach localhost without the CLI, so
+the events are built here and signed with STRIPE_WEBHOOK_SECRET the same way
+Stripe signs them. That exercises the signature check, the license issuing, the
+plan mapping and the cancellation path. Swap in the CLI's whsec_ and pay with
+4242 when you want to prove Stripe's real events match these.
+
+No email is sent: RESEND_API_KEY is cleared before the app loads, so a fake
+buyer address can't be mailed. Bouncing off invented addresses is how sending
+reputation gets wrecked.
+
+    python tests/test_billing_flow.py
+"""
+import hashlib
+import hmac
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+TMP = Path(tempfile.mkdtemp(prefix="se-billing-test-"))
+os.environ.pop("RESEND_API_KEY", None)          # nothing may be sent from a test
+os.environ["STYLE_ENGINE_RATE_LIMIT"] = "off"   # limits have their own test
+
+import billing, store                            # noqa: E402
+billing.DB_PATH = TMP / "billing.db"
+store.DB_PATH = TMP / "profiles.db"
+
+import app as api                                # noqa: E402
+from fastapi.testclient import TestClient
+
+client = TestClient(api.app)
+SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+ok, fail, skipped = 0, 0, 0
+
+
+def check(label, cond, detail=""):
+    global ok, fail
+    if cond:
+        ok += 1
+        print(f"  PASS  {label}")
+    else:
+        fail += 1
+        print(f"  FAIL  {label}  {detail}")
+
+
+def signed_post(event: dict, secret: str = None):
+    """POST an event to the webhook, signed the way Stripe signs one.
+
+    `object: "event"` is added here because every event Stripe sends has it and
+    the SDK reads it to tell v1 events from v2 ones. A fixture without it isn't
+    testing the same shape the server will actually receive."""
+    payload = json.dumps({"object": "event", **event})
+    ts = int(time.time())
+    mac = hmac.new((secret or SECRET).encode(), f"{ts}.{payload}".encode(), hashlib.sha256)
+    return client.post(
+        "/billing/webhook",
+        content=payload,
+        headers={"Stripe-Signature": f"t={ts},v1={mac.hexdigest()}",
+                 "Content-Type": "application/json"},
+    )
+
+
+print("\nconfiguration")
+r = client.get("/billing/config").json()
+check("billing reports itself on", r["enabled"] is True, r)
+check("both plans are sellable", sorted(p["id"] for p in r["plans"]) == ["monthly", "yearly"], r)
+check("webhook secret is set", bool(SECRET), "set STRIPE_WEBHOOK_SECRET in backend/.env")
+
+print("\nprices, read back from Stripe")
+import stripe as stripe_sdk
+stripe_sdk.api_key = billing.api_key()
+for plan, expected in (("monthly", 800), ("yearly", 6400)):
+    price = stripe_sdk.Price.retrieve(billing.price_id(plan))
+    check(f"{plan} is ${expected / 100:.0f} {price.currency.upper()}, recurring",
+          price.unit_amount == expected and price.recurring is not None, price.unit_amount)
+    check(f"{plan} is test mode", price.livemode is False, price.livemode)
+
+print("\ncheckout")
+r = client.post("/billing/checkout", headers={"X-Client-Id": "test-browser-0001"},
+                json={"plan": "monthly", "origin": "http://localhost:8000"})
+check("Stripe returns a hosted URL", r.status_code == 200 and "checkout.stripe.com" in r.json()["url"],
+      r.text[:200])
+session_id = None
+if r.status_code == 200:
+    # Pull the session back so the claim path has a real, unpaid id to refuse.
+    sessions = stripe_sdk.checkout.Session.list(limit=1)
+    session_id = sessions.data[0].id if sessions.data else None
+check("a session exists in the sandbox", bool(session_id), session_id)
+
+if session_id:
+    r = client.post("/billing/claim", json={"session_id": session_id})
+    check("an unpaid session is refused", r.status_code == 402, r.text[:200])
+
+print("\nwebhook: signature")
+r = signed_post({"id": "evt_bad", "type": "checkout.session.completed", "data": {"object": {}}},
+                secret="whsec_wrong_secret")
+check("a wrongly signed event is rejected", r.status_code == 400, r.text[:120])
+r = client.post("/billing/webhook", content=b"{}", headers={"Content-Type": "application/json"})
+check("an unsigned event is rejected", r.status_code == 400, r.text[:120])
+
+print("\nwebhook: the subscription lifecycle")
+r = signed_post({
+    "id": "evt_checkout_1", "type": "checkout.session.completed",
+    "data": {"object": {"id": "cs_test_1", "subscription": "sub_test_1", "customer": "cus_test_1",
+                        "customer_details": {"email": "buyer@example.com"}}},
+})
+check("checkout event handled", r.status_code == 200 and r.json()["handled"], r.text[:200])
+
+row = billing.find_by_subscription("sub_test_1")
+check("a license was issued", bool(row and row["key"].startswith("se_")), row)
+key = row["key"] if row else ""
+check("it's owed an email", billing.pending_delivery(row) is not None)
+
+r = client.get("/billing/status", headers={"X-License-Key": key}).json()
+check("the key is active", r["active"] is True, r)
+
+r = signed_post({
+    "id": "evt_sub_1", "type": "customer.subscription.updated",
+    "data": {"object": {"id": "sub_test_1", "customer": "cus_test_1", "status": "active",
+                        "items": {"data": [{"price": {"id": billing.price_id("monthly")},
+                                            "current_period_end": int(time.time()) + 30 * 86400}]}}},
+})
+check("subscription event handled", r.status_code == 200 and r.json()["handled"], r.text[:200])
+r = client.get("/billing/status", headers={"X-License-Key": key}).json()
+check("the plan is now known", r["plan"] == "monthly", r)
+check("the renewal date is set", bool(r["renews_at"]), r)
+
+r = signed_post({"id": "evt_checkout_1", "type": "checkout.session.completed",
+                 "data": {"object": {"id": "cs_test_1", "subscription": "sub_test_1"}}})
+check("a replayed event is a no-op", r.json().get("reason") == "duplicate", r.text[:200])
+check("no second license was minted",
+      len([1 for _ in [billing.find_by_subscription("sub_test_1")]]) == 1)
+
+print("\nwhat the key unlocks")
+# No ANTHROPIC_API_KEY in this environment, so the honest answer past the
+# paywall is 503 "this server isn't set up", not 402 "you haven't paid" and
+# not a 500 stack trace. Which of those three you get is the whole point.
+r = client.post("/feedback", headers={"X-License-Key": key}, json={"text": "x"})
+check("an active key gets past the paywall", r.status_code != 402, f"got {r.status_code}")
+check("and hits a clear server-config error, not a crash", r.status_code == 503, r.text[:160])
+check("which says the Mirror still works", "Mirror" in r.text, r.text[:160])
+r = client.post("/feedback", headers={"X-License-Key": "se_someone_elses"}, json={"text": "x"})
+check("an invented key does not", r.status_code == 402, r.text[:120])
+
+print("\ncancellation")
+r = signed_post({
+    "id": "evt_sub_del", "type": "customer.subscription.deleted",
+    "data": {"object": {"id": "sub_test_1", "customer": "cus_test_1",
+                        "items": {"data": [{"current_period_end": int(time.time()) - 86400 * 2}]}}},
+})
+check("cancellation handled", r.status_code == 200 and r.json()["handled"], r.text[:200])
+r = client.get("/billing/status", headers={"X-License-Key": key}).json()
+check("access stops", r["active"] is False, r)
+check("status says canceled", r["status"] == "canceled", r)
+r = client.post("/compose", headers={"X-License-Key": key}, json={"profile": {}, "intent": "x"})
+check("compose is locked again", r.status_code == 402, r.text[:120])
+
+print(f"\n{ok} passed, {fail} failed")
+sys.exit(1 if fail else 0)

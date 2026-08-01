@@ -82,6 +82,29 @@ def _stripe():
     return stripe
 
 
+def _plain(value):
+    """Stripe SDK objects into plain dicts, recursively.
+
+    stripe-python 15 stopped inheriting `StripeObject` from `dict`, so `.get()`
+    on a webhook event or a retrieved session raises `AttributeError: get`. That
+    is not a subtle failure: unconverted, every real webhook 500s, Stripe
+    retries it forever, and nobody who paid ever gets a license.
+
+    Converting once here means everything downstream is ordinary dict code —
+    which also keeps the handler testable from a JSON fixture, with no SDK in
+    the loop. Old SDKs, where these objects *are* dicts, fall into the first
+    branch and come out unchanged.
+    """
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return {k: _plain(v) for k, v in to_dict().items()}
+    return value
+
+
 # ---------------------------------------------------------------- the store
 
 
@@ -277,14 +300,14 @@ def claim_session(session_id: str) -> dict | None:
     never stares at a page telling them they haven't paid.
     """
     stripe = _stripe()
-    session = stripe.checkout.Session.retrieve(session_id, expand=["subscription"])
+    session = _plain(stripe.checkout.Session.retrieve(session_id, expand=["subscription"]))
 
     if session.get("payment_status") != "paid" and session.get("status") != "complete":
         return None
 
     subscription = session.get("subscription")
     if isinstance(subscription, str):
-        subscription = stripe.Subscription.retrieve(subscription)
+        subscription = _plain(stripe.Subscription.retrieve(subscription))
     if not subscription:
         return None
 
@@ -347,7 +370,7 @@ def verify_event(payload: bytes, signature: str | None) -> dict:
     if not secret:
         raise ValueError("STRIPE_WEBHOOK_SECRET is not set")
     stripe = _stripe()
-    return stripe.Webhook.construct_event(payload, signature, secret)
+    return _plain(stripe.Webhook.construct_event(payload, signature, secret))
 
 
 def handle_event(event: dict) -> dict:

@@ -35,6 +35,17 @@ nothing to serve, so it stays free forever — it's also the thing people
 screenshot, which is what brings the next person. Everything gated is something
 that spends Claude API tokens on every use.
 
+## What's already done
+
+In the **sandbox** account (`acct_1T9RLpH1QcVGNNwl`, test mode only, no real
+money): the "Style Engine Pro" product exists with two prices — **$8/month** and
+**$64/year** — and their ids are in `backend/.env`, which is gitignored. Steps 2
+and 4 below are therefore done for testing. Everything else, and the whole of
+step 1, still has to happen on a real account that your parent owns.
+
+The webhook has been tested with locally signed events (`tests/test_billing_flow.py`)
+but **not** with events from Stripe itself, which needs the CLI in step 5.
+
 ## Setup
 
 1. **Your parent creates the Stripe account** and turns on test mode.
@@ -46,15 +57,27 @@ that spends Claude API tokens on every use.
    needs: Checkout Sessions write, Subscriptions read, Customers read, Billing
    Portal write. A restricted key that leaks can't do much; a secret key can do
    everything.
-4. **Set the environment** — never put these in a file you commit:
+4. **Set the environment.** Put these in `backend/.env` (gitignored; copy
+   `backend/.env.example` to start) or export them in your shell — the server
+   reads the file at startup, and anything already in the shell wins over it:
 
 ```
-set STRIPE_API_KEY=rk_test_...
-set STRIPE_PRICE_PRO_MONTHLY=price_...
-set STRIPE_PRICE_PRO_YEARLY=price_...
-set STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_API_KEY=rk_test_...
+STRIPE_PRICE_PRO_MONTHLY=price_...
+STRIPE_PRICE_PRO_YEARLY=price_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+```
 pip install stripe
 ```
+
+**Pin the SDK's behaviour in your head:** in stripe-python 15, the objects the
+SDK returns are no longer dicts, so `event.get(...)` raises `AttributeError`
+instead of returning a value. `billing._plain()` converts them at the boundary
+and everything downstream is ordinary dict code. Unconverted, this fails in the
+worst possible way — every webhook 500s, Stripe retries forever, and people who
+paid never get a license, all while checkout looks like it worked.
 
 5. **Forward webhooks while testing:**
 
