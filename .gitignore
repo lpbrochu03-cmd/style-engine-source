@@ -1,0 +1,39 @@
+# Customer and personal data — never commit these.
+# billing.db is the record of who paid; profiles.db holds people's writing
+# metrics. Both are the kind of file that is impossible to un-publish.
+backend/billing.db
+backend/profiles.db
+backend/snapshots.json
+*.db
+*.db-wal
+*.db-shm
+
+# Your own measured profile. Eight sentences of your actual writing live in
+# here, so it stays local unless you decide otherwise: `git add -f profile.json`
+# if you ever want it in the repo on purpose.
+profile.json
+
+# Model output, keyed by document content — regenerates itself, costs nothing.
+.segment_cache.json
+
+# Secrets. Keys belong in the environment, never in a tracked file.
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.egg-info/
+
+# Test and tooling scratch
+.playwright-mcp/
+.pytest_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

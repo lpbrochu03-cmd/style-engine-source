@@ -1,0 +1,1556 @@
+<title>Style Engine</title>
+
+<style>
+  /* ============ tokens ============ */
+  :root {
+    --ground: #e7e8e0; --surface: #f4f5ef; --surface-2: #dcded3;
+    --ink: #191b14; --ink-2: #4b4e43; --ink-3: #7d8173; --line: #c5c7b9;
+    --accent: #2b6141; --accent-soft: #d6e3d8;
+    --amber: #8a6412; --amber-soft: #eadfc4;
+    --good: #2b6141; --good-soft: #d6e3d8;
+    --clay: #a3472f; --clay-soft: #ecd8d0;
+    --data: #2b6141;
+    --shadow: 0 1px 0 rgba(25,27,20,.05);
+    --shadow-lg: 0 10px 40px rgba(25,27,20,.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #14160f; --surface: #1c1e16; --surface-2: #24271c;
+      --ink: #ecefe0; --ink-2: #b4b8a4; --ink-3: #7f8472; --line: #2f3325;
+      --accent: #74c491; --accent-soft: #1c2a1e;
+      --amber: #d2a54c; --amber-soft: #2a2413;
+      --good: #74c491; --good-soft: #1c2a1e;
+      --clay: #d68466; --clay-soft: #2c1a13;
+      --data: #74c491;
+      --shadow: 0 1px 0 rgba(0,0,0,.4);
+      --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #14160f; --surface: #1c1e16; --surface-2: #24271c;
+    --ink: #ecefe0; --ink-2: #b4b8a4; --ink-3: #7f8472; --line: #2f3325;
+    --accent: #74c491; --accent-soft: #1c2a1e;
+    --amber: #d2a54c; --amber-soft: #2a2413;
+    --good: #74c491; --good-soft: #1c2a1e;
+    --clay: #d68466; --clay-soft: #2c1a13; --data: #74c491;
+    --shadow: 0 1px 0 rgba(0,0,0,.4);
+    --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
+  }
+  :root[data-theme="light"] {
+    --ground: #e7e8e0; --surface: #f4f5ef; --surface-2: #dcded3;
+    --ink: #191b14; --ink-2: #4b4e43; --ink-3: #7d8173; --line: #c5c7b9;
+    --accent: #2b6141; --accent-soft: #d6e3d8;
+    --amber: #8a6412; --amber-soft: #eadfc4;
+    --good: #2b6141; --good-soft: #d6e3d8;
+    --clay: #a3472f; --clay-soft: #ecd8d0; --data: #2b6141;
+    --shadow: 0 1px 0 rgba(25,27,20,.05);
+    --shadow-lg: 0 10px 40px rgba(25,27,20,.16);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-weight: 600; text-wrap: balance; margin: 0;
+  }
+  /* Instrument chrome — panel titles in monospace; reading prose stays serif. */
+  .head h2, .card > h3 {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-weight: 500; letter-spacing: -.01em;
+  }
+  .mono, .num {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  button { font: inherit; }
+
+  /* ============ intake overlay ============ */
+  .intake {
+    position: fixed; inset: 0; z-index: 50;
+    background: var(--ground);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px; gap: 34px; text-align: center;
+    transition: opacity .5s ease, transform .5s ease;
+  }
+  .intake.gone { opacity: 0; transform: scale(1.02); pointer-events: none; }
+
+  .intake-brand {
+    display: flex; align-items: center; gap: 11px;
+    opacity: 0; animation: rise .7s .05s ease forwards;
+  }
+  .intake-brand .ruler { width: 30px; height: 30px; }
+  .intake-brand h1 { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
+
+  .intake-hero { max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
+  .intake-hero h2 {
+    font-size: clamp(30px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em;
+    opacity: 0; animation: rise .7s .12s ease forwards;
+  }
+  .intake-hero h2 em { color: var(--accent); font-style: italic; }
+  .intake-hero p {
+    margin: 0; color: var(--ink-2); font-size: 16.5px; line-height: 1.55;
+    opacity: 0; animation: rise .7s .22s ease forwards;
+  }
+
+  .rhythm { width: min(440px, 80vw); height: 46px; opacity: 0; animation: rise .8s .3s ease forwards; }
+  .rhythm path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rhythm .base { stroke: var(--line); stroke-width: 1; }
+
+  .intake-actions {
+    width: min(520px, 92vw); display: flex; flex-direction: column; gap: 14px;
+    opacity: 0; animation: rise .7s .4s ease forwards;
+  }
+
+  .dropzone {
+    border: 1.5px dashed var(--line); border-radius: 14px;
+    background: var(--surface); padding: 34px 28px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease;
+  }
+  .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.015); border-style: solid; }
+  .dropzone .big { font-size: 16px; font-weight: 600; color: var(--ink); }
+  .dropzone .small { font-size: 13px; color: var(--ink-3); }
+  .dropzone .pin { width: 26px; height: 26px; color: var(--accent); }
+
+  .or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .or::before, .or::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+
+  .paste-wrap { display: flex; flex-direction: column; gap: 10px; }
+  textarea.paste {
+    width: 100%; min-height: 92px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+    color: var(--ink); padding: 13px 15px; font: inherit; font-size: 14.5px; line-height: 1.55;
+    transition: border-color .15s ease;
+  }
+  textarea.paste:focus { border-color: var(--accent); outline: none; }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); padding: 10px 18px; border-radius: 5px; cursor: pointer;
+    font-size: 14px; font-weight: 500; transition: transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn:active { transform: translateY(0); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #14160f; } }
+  :root[data-theme="dark"] .btn.primary { color: #14160f; }
+  .btn.ghost { background: transparent; }
+
+  .intake-note { font-size: 12.5px; color: var(--ink-3); max-width: 460px; line-height: 1.5;
+    opacity: 0; animation: rise .7s .5s ease forwards; }
+  .intake-note b { color: var(--ink-2); font-weight: 600; }
+
+  .reading { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .reading .label { font-size: 14px; color: var(--ink-2); }
+  .intake-error { font-size: 13.5px; color: var(--amber); background: var(--amber-soft); border-radius: 8px; padding: 10px 14px; line-height: 1.5; }
+  .intake-error .mono { font-family: ui-monospace, monospace; }
+  .scan { width: 220px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .scan::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: var(--accent); animation: scan 1s ease-in-out infinite; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* ============ app shell ============ */
+  .shell { display: grid; grid-template-columns: 232px minmax(0,1fr); min-height: 100vh; max-width: 1240px; margin: 0 auto; }
+  .rail { border-right: 1px solid var(--line); padding: 28px 20px; display: flex; flex-direction: column; gap: 28px; }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand .ruler { width: 24px; height: 24px; }
+  .brand h1 { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav button {
+    border: 0; background: transparent; color: var(--ink-2); font-size: 14px; text-align: left;
+    padding: 9px 11px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; transition: background .12s ease, color .12s ease;
+  }
+  .nav button:hover { background: var(--surface-2); color: var(--ink); }
+  .nav button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav .tally { font-size: 11px; color: var(--ink-3); }
+  .rail-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+  .rail-actions .btn { padding: 8px 12px; font-size: 13px; text-align: center; }
+  .rail-note { font-size: 12px; line-height: 1.5; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+
+  .main { padding: 28px 32px 64px; min-width: 0; }
+  .panel { display: none; flex-direction: column; gap: 24px; }
+  .panel[data-active="true"] { display: flex; }
+
+  .head { display: flex; flex-direction: column; gap: 6px; }
+  .head h2 { font-size: 26px; letter-spacing: -.015em; }
+  .head p { margin: 0; color: var(--ink-2); font-size: 14px; }
+  /* signature: a measurement rule under every panel header */
+  .head::after { content: ""; height: 7px; margin-top: 8px; align-self: stretch;
+    border-top: 1.5px solid var(--ink);
+    background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 10px); }
+  .provenance {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; font-size: 12px;
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-3);
+  }
+  .provenance b { color: var(--ink-2); font-weight: 600; }
+
+  /* ============ cards / reveal ============ */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 20px 22px; box-shadow: var(--shadow); }
+  .card > h3 { font-size: 15px; margin-bottom: 3px; }
+  .card > .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 16px; }
+
+  .reveal { opacity: 0; transform: translateY(12px); }
+  .reveal.in { opacity: 1; transform: none; transition: opacity .5s ease, transform .5s ease; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px,1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 15px 17px; display: flex; flex-direction: column; gap: 3px; }
+  .tile .label { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
+  .tile .value { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 27px; line-height: 1.1; letter-spacing: -.02em; }
+  .tile .unit { font-size: 13px; color: var(--ink-3); }
+
+  /* histogram */
+  .hist { display: flex; align-items: flex-end; gap: 2px; height: 168px; padding-top: 20px; border-bottom: 1px solid var(--line); }
+  .hist .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 100%; }
+  .hist .bar { width: 100%; background: var(--data); border-radius: 4px 4px 0 0; height: 0; transition: height .7s cubic-bezier(.22,1,.36,1); }
+  .hist .col:hover .bar { filter: brightness(1.15); }
+  .hist .n { font-size: 11px; color: var(--ink-3); }
+  .hist-axis { display: flex; gap: 2px; margin-top: 7px; }
+  .hist-axis span { flex: 1; text-align: center; font-size: 11px; color: var(--ink-3); }
+  .axis-title { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 9px; }
+
+  /* hero — the Mirror's thesis: your rhythm, measured */
+  .hero { display: flex; flex-direction: column; gap: 14px; }
+  .hero-num { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .hero-value { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: clamp(46px, 9vw, 74px); line-height: 1; letter-spacing: -.03em; color: var(--ink); }
+  .hero-unit { font-size: 15px; color: var(--ink-2); max-width: 34ch; }
+  .hero-sky { display: flex; align-items: flex-end; gap: 3px; height: 92px; border-bottom: 1.5px solid var(--ink); }
+  .hero-sky .col2 { flex: 1; display: flex; align-items: flex-end; height: 100%; }
+  .hero-sky .bar { width: 100%; background: var(--data); border-radius: 3px 3px 0 0; height: 0; transition: height .8s cubic-bezier(.22,1,.36,1); }
+  .hero-scale { display: flex; font-family: ui-monospace, monospace; font-size: 10.5px; letter-spacing: .04em; color: var(--ink-3); }
+  .hero-scale span { flex: 1; text-align: center; }
+  .hero-annot { display: flex; gap: 18px; flex-wrap: wrap; font-family: ui-monospace, monospace; font-size: 12px; color: var(--ink-2); }
+  .hero-annot b { color: var(--ink); font-weight: 600; }
+
+  /* horizontal bars */
+  .rows { display: flex; flex-direction: column; gap: 9px; }
+  .row { display: grid; grid-template-columns: 92px minmax(0,1fr) 46px; align-items: center; gap: 11px; }
+  .row .key { font-size: 13px; color: var(--ink-2); }
+  .row .track { background: var(--surface-2); border-radius: 4px; height: 15px; overflow: hidden; }
+  .row .fill { height: 100%; background: var(--data); border-radius: 4px; width: 0; transition: width .7s cubic-bezier(.22,1,.36,1); }
+  .row .val { font-size: 12px; color: var(--ink-3); text-align: right; }
+
+  .readout { background: var(--accent-soft); border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; padding: 11px 14px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); margin-top: 16px; }
+  .readout strong { color: var(--ink); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface-2); border-radius: 5px; padding: 5px 10px; font-size: 13px; }
+  .chip .count { font-size: 11px; color: var(--ink-3); }
+
+  .errlist { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+  .errlist li { display: flex; align-items: baseline; gap: 9px; font-size: 13px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+  .errlist li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .errlist .mono { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; }
+  .errlist .arrow { color: var(--ink-3); } .errlist .fix { color: var(--good); } .errlist .bad { color: var(--amber); }
+
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .status.ready { background: var(--good-soft); color: var(--good); }
+  .status.attention { background: var(--amber-soft); color: var(--amber); }
+  .status.pending { background: var(--surface-2); color: var(--ink-3); }
+
+  .queue { display: flex; flex-direction: column; }
+  .item { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .course { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin-bottom: 2px; }
+  .item .title { font-size: 14.5px; font-weight: 500; }
+  .item .due { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+
+  /* progress + work lists */
+  .progress-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .progress-head h3 { font-size: 15px; }
+  .progress-count .big { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 30px; letter-spacing: -.02em; line-height: 1; }
+  .progress-count .unit { font-size: 15px; color: var(--ink-3); }
+  .pbar { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .pfill { height: 100%; background: var(--good); border-radius: 6px; }
+  .pbar-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 11px; font-size: 12.5px; color: var(--ink-3); }
+  .pbar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.done { background: var(--good); } .dot.todo { background: var(--ink-3); } .dot.soon { background: var(--amber); }
+
+  .worklists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .worklist-title { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+  .worklist-title .mono { color: var(--ink-2); }
+  .item.soon { position: relative; }
+  .item.soon .title::after { content: "due tomorrow"; margin-left: 9px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--amber); background: var(--amber-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .check { width: 16px; height: 16px; color: var(--good); flex: none; }
+  .item .titlerow { display: flex; align-items: center; gap: 8px; }
+
+  /* test predictions */
+  .prep-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pred-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 12px; font-weight: 600; }
+  .preds { display: flex; flex-direction: column; gap: 12px; }
+  .pred { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 13px; align-items: start; }
+  .like { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 0; border-radius: 999px; text-align: center; margin-top: 2px; }
+  .like.high { background: var(--clay-soft); color: var(--clay); }
+  .like.med { background: var(--amber-soft); color: var(--amber); }
+  .like.low { background: var(--surface-2); color: var(--ink-3); }
+  .pred-topic { font-size: 14.5px; font-weight: 600; }
+  .pred-why { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin-top: 3px; }
+  .pred-why b { color: var(--ink); font-weight: 600; }
+
+  /* draft feedback */
+  .draft { font-family: ui-serif, "Iowan Old Style", Georgia, serif; font-size: 16px; line-height: 1.8; max-width: 62ch; }
+  .draft .s.long { border-bottom: 2px solid var(--amber); padding-bottom: 1px; }
+  .rubric { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 12px; }
+  .rubric-item { border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; display: flex; flex-direction: column; gap: 6px; }
+  .rubric-item .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .rubric-item .dim { font-size: 13px; font-weight: 600; }
+  .rubric-item .why { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+  .rate { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .rate.strong { background: var(--good-soft); color: var(--good); }
+  .rate.dev { background: var(--amber-soft); color: var(--amber); }
+  .rate.weak { background: var(--clay-soft); color: var(--clay); }
+  /* Voice-match readout under a generated draft. */
+  .match-ok, .match-warn { margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .match-ok { color: var(--good); }
+  .match-warn { color: var(--amber); }
+  .fixes { display: flex; flex-direction: column; gap: 13px; }
+  .fix { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; align-items: start; }
+  .fix .n { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+  .fix .body { font-size: 13.5px; line-height: 1.55; }
+  .fix .body b { font-weight: 600; }
+  .fix .body .quote { font-style: italic; color: var(--ink-2); }
+
+  /* compose */
+  .compose-form { display: flex; flex-direction: column; gap: 13px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .field select, .field input { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 14px; }
+  .field select:focus, .field input:focus { border-color: var(--accent); outline: none; }
+  #cmIntent { min-height: 84px; }
+  /* Standalone input outside a .field (license key entry). */
+  .input { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 14px; }
+  .input:focus { border-color: var(--accent); outline: none; }
+  .cmd { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-family: ui-monospace, monospace; font-size: 12.5px; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+  .voice-list { display: flex; flex-direction: column; gap: 9px; }
+  .voice-item { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+  .voice-item .dot2 { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 7px; flex: none; }
+
+  details.q { border: 1px solid var(--line); border-radius: 7px; padding: 11px 14px; background: var(--surface); }
+  details.q + details.q { margin-top: 8px; }
+  details.q summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+  details.q .answer { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+  .summary { display: flex; flex-direction: column; gap: 16px; }
+  .summary h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 7px; font-weight: 600; }
+  .summary ul { margin: 0; padding-left: 19px; display: flex; flex-direction: column; gap: 5px; }
+  .summary li { font-size: 14px; }
+  .summary code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 3px; }
+
+  .footnote { font-size: 12.5px; color: var(--ink-3); line-height: 1.55; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+    .intake-brand, .intake-hero h2, .intake-hero p, .rhythm, .intake-actions, .intake-note { opacity: 1; }
+  }
+  @media (max-width: 780px) {
+    .shell { grid-template-columns: 1fr; }
+    .rail { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; }
+    .nav { flex-direction: row; flex-wrap: wrap; } .nav .tally { display: none; }
+    .rail-actions { margin-top: 0; flex-direction: row; } .rail-note { display: none; }
+    .main { padding: 20px 18px 48px; }
+    .worklists { grid-template-columns: 1fr; }
+  }
+</style>
+
+<!-- ============ INTAKE ============ -->
+<div class="intake" id="intake">
+  <div class="intake-brand">
+    <svg class="ruler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="7" width="20" height="10" rx="2"/>
+      <path d="M6 7v4M10 7v3M14 7v4M18 7v3" stroke-width="1.4"/>
+    </svg>
+    <h1>Style Engine</h1>
+  </div>
+
+  <div class="intake-hero">
+    <h2>See how <em>you</em> actually write.</h2>
+    <p>Drop in your schoolwork and it measures your writing back to you &mdash; sentence rhythm, the phrases you lean on, how you open an argument, the typos that are really just your hands moving too fast. Nothing is generated. Nothing is sent anywhere.</p>
+  </div>
+
+  <svg class="rhythm" id="rhythm" viewBox="0 0 440 46" preserveAspectRatio="none" aria-hidden="true">
+    <line class="base" x1="0" y1="45" x2="440" y2="45"/>
+    <path id="rhythmPath" d=""/>
+  </svg>
+
+  <div class="intake-actions" id="actions">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose a file or drop one here">
+      <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <span class="big">Drop a document, or click to choose</span>
+      <span class="small">.docx, .txt or .md &middot; stays on your device</span>
+      <input type="file" id="fileInput" accept=".docx,.txt,.md,text/plain" multiple hidden>
+    </div>
+
+    <div class="or">or paste</div>
+
+    <div class="paste-wrap">
+      <textarea class="paste" id="pasteBox" placeholder="Paste a few paragraphs of your own writing&hellip;"></textarea>
+      <div class="btn-row">
+        <button class="btn primary" id="pasteBtn">Measure my writing</button>
+        <button class="btn ghost" id="exampleBtn">See a live example</button>
+      </div>
+    </div>
+
+    <!-- Shown only when this browser has a profile saved on the server. -->
+    <div class="btn-row" id="savedRow" hidden style="justify-content:center; margin-top:14px;">
+      <button class="btn" id="savedBtn">Open my saved profile</button>
+      <button class="btn ghost" id="forgetBtn">Delete it from the server</button>
+    </div>
+  </div>
+
+  <p class="intake-note">
+    <b>Works on any school account.</b> No login, no Google connection &mdash; districts block that for everyone anyway. You just hand it your own work: in a Google Doc, File &rarr; Download &rarr; Word, then drop the file here.
+  </p>
+</div>
+
+<!-- ============ APP ============ -->
+<div class="shell" id="app" hidden>
+  <nav class="rail">
+    <div class="brand">
+      <svg class="ruler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3" stroke-width="1.4"/>
+      </svg>
+      <h1>Style Engine</h1>
+    </div>
+    <div class="nav" role="tablist">
+      <button role="tab" data-panel="mirror" aria-current="true">Style Mirror <span class="tally" id="tallyDocs">&mdash;</span></button>
+      <button role="tab" data-panel="queue">Assignments <span class="tally">5</span></button>
+      <button role="tab" data-panel="prep">Test Prep <span class="tally">2</span></button>
+      <button role="tab" data-panel="feedback">Draft Feedback <span class="tally">1</span></button>
+      <button role="tab" data-panel="compose">Compose <span class="tally">voice</span></button>
+    </div>
+    <div class="rail-actions">
+      <button class="btn" id="restart">&larr; Analyze another</button>
+      <button class="btn ghost" id="themeToggle">Toggle theme</button>
+    </div>
+    <p class="rail-note">Reads your own work and reports what it finds. Generates nothing on your behalf and submits nothing anywhere.</p>
+  </nav>
+
+  <main class="main">
+    <!-- MIRROR (rendered from data) -->
+    <section class="panel" data-panel="mirror" data-active="true">
+      <div class="head">
+        <h2>Style Mirror</h2>
+        <p id="mirrorSummary"></p>
+        <span class="provenance" id="mirrorProvenance"></span>
+      </div>
+      <div id="mirrorBody" style="display:flex; flex-direction:column; gap:24px;"></div>
+      <p class="footnote" id="mirrorFootnote"></p>
+    </section>
+
+    <!-- WORK: done vs to-do (sample) -->
+    <section class="panel" data-panel="queue">
+      <div class="head"><h2>Your Work</h2><p>Every class in one place &mdash; what you've finished, and what's still on your plate</p>
+        <span class="provenance"><b>Sample</b> &mdash; illustrating the interface</span></div>
+
+      <div class="card">
+        <div class="progress-head">
+          <div><h3>This week</h3><p class="sub" style="margin-bottom:0">4 of 7 assignments turned in</p></div>
+          <div class="progress-count"><span class="big">57<span class="unit">%</span></span></div>
+        </div>
+        <div class="pbar"><div class="pfill" style="width:57%"></div></div>
+        <div class="pbar-legend">
+          <span><i class="dot done"></i>4 done</span>
+          <span><i class="dot todo"></i>3 to do</span>
+          <span><i class="dot soon"></i>1 due tomorrow</span>
+        </div>
+      </div>
+
+      <div class="worklists">
+        <div>
+          <h4 class="worklist-title">To do <span class="mono">3</span></h4>
+          <div class="card"><div class="queue">
+            <div class="item soon"><div><div class="course">9th Grade Health</div><div class="title">Substance Abuse in Media &mdash; reflection</div></div><span class="status attention">Draft feedback ready</span><span class="due">Wed 30 Jul</span></div>
+            <div class="item"><div><div class="course">U.S. History I Honors</div><div class="title">Unit 3 &mdash; Westward Expansion essay</div></div><span class="status ready">Outline &amp; materials ready</span><span class="due">Wed 5 Aug</span></div>
+            <div class="item"><div><div class="course">English</div><div class="title">Summer Reading &mdash; response paper</div></div><span class="status pending">Not started</span><span class="due">Fri 8 Aug</span></div>
+          </div></div>
+        </div>
+        <div>
+          <h4 class="worklist-title">Done <span class="mono">4</span></h4>
+          <div class="card"><div class="queue">
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Honors Geometry</div><div class="title">Final Review &mdash; Circles</div></div></div><span class="due">turned in 28 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Honors Biology</div><div class="title">Unit 6 &mdash; DNA worksheet</div></div></div><span class="due">turned in 25 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">U.S. History I Honors</div><div class="title">Reconstruction handout</div></div></div><span class="due">turned in 24 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">9th Grade Health</div><div class="title">Nutrition journal</div></div></div><span class="due">turned in 23 Jul</span></div>
+          </div></div>
+        </div>
+      </div>
+
+      <p class="footnote">This is a checklist of your own assignments, pulled from your classes &mdash; what you've finished and what's left. It doesn't complete or submit anything for you; it just keeps your workload in one view. Each item links to study help: an outline, materials, a worked example on a comparable prompt, or feedback on a draft you wrote.</p>
+    </section>
+
+    <!-- PREP (sample) -->
+    <section class="panel" data-panel="prep">
+      <div class="head"><h2>Test Prep</h2><p>For your next test &mdash; what's most likely to be on it, and why</p>
+        <span class="provenance"><b>Sample</b> &mdash; predictions drawn from a unit's posted materials</span></div>
+
+      <div class="card">
+        <div class="prep-top">
+          <div><h3>Honors Biology &mdash; Unit 6 Test</h3><p class="sub" style="margin-bottom:0">Fri 31 Jul &middot; read from 4 posted documents &middot; multiple choice + diagrams</p></div>
+          <span class="status ready">Predicted</span>
+        </div>
+        <h4 class="pred-h">Most likely to be tested</h4>
+        <div class="preds">
+          <div class="pred"><span class="like high">High</span><div class="pred-body">
+            <div class="pred-topic">Base pairing &amp; hydrogen bonds &mdash; A&ndash;T (2) vs C&ndash;G (3)</div>
+            <div class="pred-why"><b>In all 4 review documents</b> and bolded on the study guide. Last unit's quiz asked this as a diagram-labelling question.</div></div></div>
+          <div class="pred"><span class="like high">High</span><div class="pred-body">
+            <div class="pred-topic">Order of replication enzymes (helicase &rarr; primase &rarr; polymerase &rarr; ligase)</div>
+            <div class="pred-why"><b>The study guide lists this as a "know the steps" item.</b> Sequencing questions are the teacher's most-used format &mdash; it appeared on the Unit 5 test.</div></div></div>
+          <div class="pred"><span class="like med">Med</span><div class="pred-body">
+            <div class="pred-topic">Leading vs lagging strand &amp; Okazaki fragments</div>
+            <div class="pred-why">Covered in 2 of 4 documents and one slide is titled "why the lagging strand is different" &mdash; often a short-answer prompt.</div></div></div>
+          <div class="pred"><span class="like med">Med</span><div class="pred-body">
+            <div class="pred-topic">Semi-conservative replication (Meselson&ndash;Stahl idea)</div>
+            <div class="pred-why">Defined once and starred in the notes. Vocabulary-definition questions on this are common but low point-value.</div></div></div>
+          <div class="pred"><span class="like low">Lower</span><div class="pred-body">
+            <div class="pred-topic">Nucleotide vs nucleoside distinction</div>
+            <div class="pred-why">Mentioned only in passing in one document &mdash; possible trick question, but not emphasised.</div></div></div>
+        </div>
+        <p class="readout">These are guesses from what your teacher posted, ranked by how often each topic shows up and how it was emphasised &mdash; not a leaked answer key. Study the Highs first.</p>
+      </div>
+
+      <div class="card">
+        <div class="prep-top">
+          <div><h3>Study summary</h3><p class="sub" style="margin-bottom:0">the same material, condensed for review</p></div>
+        </div>
+        <div class="summary">
+          <section><h4>Structure</h4><ul>
+            <li>DNA is a double helix &mdash; two antiparallel strands, 5&prime;&rarr;3&prime; and 3&prime;&rarr;5&prime;</li>
+            <li>Backbone alternates <b>deoxyribose</b> and <b>phosphate</b>; bases point inward</li>
+            <li>Base pairing: <code>A&ndash;T</code> (two H-bonds), <code>C&ndash;G</code> (three)</li>
+            <li>Three bonds beat two &mdash; why C&ndash;G rich regions need more heat to separate</li>
+          </ul></section>
+          <section><h4>Replication, in order</h4><ul>
+            <li><b>Helicase</b> unzips the helix at the origin</li>
+            <li><b>Primase</b> lays an RNA primer &mdash; polymerase can't start from nothing</li>
+            <li><b>Polymerase III</b> extends 5&prime;&rarr;3&prime; only &mdash; one strand continuous, one not</li>
+            <li><b>Ligase</b> seals the Okazaki fragments</li>
+          </ul></section>
+        </div>
+      </div>
+      <div class="card"><h3>Recall practice</h3><p class="sub">Re-reading a summary feels productive and isn't. Answer first, then check.</p>
+        <details class="q"><summary>Why can the lagging strand only be built in fragments?</summary><div class="answer">Polymerase only adds nucleotides 5&prime;&rarr;3&prime;. The strands are antiparallel, so the lagging template runs the wrong way &mdash; synthesis restarts as the fork opens, making Okazaki fragments.</div></details>
+        <details class="q"><summary>A sample needs unusually high heat to denature. What does that tell you?</summary><div class="answer">It's C&ndash;G rich &mdash; three hydrogen bonds per pair against A&ndash;T's two, so more energy to separate.</div></details>
+      </div>
+    </section>
+
+    <!-- FEEDBACK (live) -->
+    <section class="panel" data-panel="feedback">
+      <div class="head"><h2>Draft Feedback</h2><p>Paste an essay you wrote &mdash; it shows what to fix and how, in your own words. It never writes the essay for you.</p>
+        <span class="provenance"><b>Try it</b> &mdash; paste a draft, or load the example</span></div>
+      <div class="card" id="fbIntake">
+        <textarea class="paste" id="fbBox" placeholder="Paste an essay or paragraph you wrote&hellip;" style="min-height:120px;"></textarea>
+        <div class="btn-row" style="justify-content:flex-start; margin-top:11px;">
+          <button class="btn primary" id="fbCheck">Check my draft</button>
+          <button class="btn ghost" id="fbExample">Use the example</button>
+        </div>
+      </div>
+      <div id="fbResult"></div>
+    </section>
+
+    <!-- COMPOSE (voice writing assistant) -->
+    <section class="panel" data-panel="compose">
+      <div class="head"><h2>Compose</h2><p>Draft a message in your own voice &mdash; an email, a text, a job answer. Your communications, not schoolwork.</p>
+        <span class="provenance" id="composeProvenance"></span></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>What do you need to write?</h3>
+          <p class="sub">plain words &mdash; it handles the voice</p>
+          <div class="compose-form">
+            <div class="field">
+              <label for="cmType">Type</label>
+              <select id="cmType">
+                <option value="email">Email</option>
+                <option value="text">Text</option>
+                <option value="dm">DM</option>
+                <option value="reply">Reply</option>
+                <option value="question">Answer a question someone asked you</option>
+                <option value="application">Job / application answer</option>
+                <option value="cover-letter">Cover letter</option>
+                <option value="caption">Caption</option>
+                <option value="bio">Bio</option>
+              </select>
+            </div>
+            <div class="field" id="cmQuestionField" style="display:none;">
+              <label for="cmQuestion">The question you were asked</label>
+              <input id="cmQuestion" type="text" placeholder="e.g. what time does the shop close Saturday?">
+            </div>
+            <div class="field">
+              <label for="cmTo">To (optional)</label>
+              <input id="cmTo" type="text" placeholder="e.g. Jeff">
+            </div>
+            <div class="field">
+              <label for="cmPolish">Polish</label>
+              <select id="cmPolish">
+                <option value="casual">Casual</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="formal">Formal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cmIntent">What you want to say</label>
+              <textarea class="paste" id="cmIntent" placeholder="ask my manager to switch my Saturday shift to Sunday &mdash; Owen said he'll cover"></textarea>
+            </div>
+            <button class="btn primary" id="cmBuild">Build my draft</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Your voice</h3>
+          <p class="sub">what the draft gets written to match</p>
+          <div id="cmVoice"></div>
+        </div>
+      </div>
+
+      <div id="cmOut"></div>
+
+      <p class="footnote">The browser can't run the model itself, so Compose builds the request in your voice plus the one-line command to generate it locally with <span class="mono">compose.py</span> (needs your own API key). Everything here stays your own communications &mdash; no assignments, no submissions.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ================= ENGINE (ported from features.py / segment.py) ================= */
+const VERDICT = new Set(["yes","no","maybe","sort","kind","it","because","definitely","probably","not","i"]);
+const STOP = new Set(["the","a","an","of","to","in","on","at","for","and","or","but","is","are","was","were","be","been","it","its","this","that","these","those","with","from","as","by","so","if","then","than","you","your","they","them","their","he","she","his","her"]);
+const IMPER = "describe|calculate|list|identify|explain|define|compare|contrast|draw|label|record|complete|write|read|watch|use|click|go to|fill|circle|match|predict|observe|state|summari[sz]e|answer|discuss|include|choose|select|pick|name|create|make|find|show|give|provide|determine|measure|graph|plot|research|review|solve|prove|construct|indicate|rank|rate|highlight|underline";
+const PROMPT = [
+  /\?\s*$/, /\bexplain\.?\s*$/i,
+  /^(directions?|instructions?|purpose|scale|results?|format)\b/i,
+  /^(name|period|per\.?|date|topic|total)\s*[:_=]/i,
+  /_{3,}/, /^\d+\s*=\s/,
+  /^(you will|please|choose one|answer questions|in a well)/i,
+  new RegExp("^\\W*(\\d+[.)]\\s*)?(" + IMPER + ")\\b", "i"),
+  /^\W*(part|step|question|activity|section|task|lab)\s*\d*\b/i,
+  /https?:\/\/|www\./,
+  /:\s*$/,
+  /^\W*(\d+[.)]\s*)?(what|how|why|when|where|who|which|whose|do|does|did|is|are|was|were|can|could|should|would|will|have|has)\b/i,
+];
+const HEADER = /^\d*\.?\s*(\d+(st|nd|rd|th)\s+grade|unit\s+\d|period\s+\d)/i;
+const SECOND_OPEN = /^\W*(you|your)\b/i, FIRST = /\b(i|i'm|my|me|we|our)\b/i;
+
+const wordsOf = t => (t.match(/[A-Za-z][A-Za-z']*/g) || []);
+// Sentence splitting with the same precision guards as features.py: don't
+// break after abbreviations, acronyms ("U.S."), or lone initials.
+const ABBREV = new Set(["mr","mrs","ms","dr","prof","sr","jr","st","ave","rd","blvd","inc","ltd","co","corp","vs","etc","eg","ie","approx","apt","dept","fig","no","vol","am","pm","us","usa","uk","mt","gen","sen","rep","gov","col","capt","jan","feb","mar","apr","jun","jul","aug","sep","sept","oct","nov","dec"]);
+function sentencesOf(text){
+  const out = [];
+  for (const line0 of text.split("\n")){
+    const line = line0.trim(); if(!line) continue;
+    const re = /[.!?]+["'’)\]]?\s+/g;
+    let start = 0, m;
+    while ((m = re.exec(line)) !== null){
+      const before = line.slice(start, m.index);
+      const tail = before.match(/([A-Za-z]+)\s*$/);
+      const word = tail ? tail[1] : "";
+      if (ABBREV.has(word.toLowerCase())) continue;
+      if (/(?:[A-Za-z]\.){1,}[A-Za-z]$/.test(before)) continue;
+      if (word.length === 1 && word === word.toUpperCase()) continue;
+      const chunk = line.slice(start, m.index + m[0].length).trim();
+      if (chunk) out.push(chunk);
+      start = m.index + m[0].length;
+    }
+    const rest = line.slice(start).trim();
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+function median(a){ const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function stdev(a){ if(a.length<2) return 0; const m=mean(a); return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)); }
+function mtldPass(toks,thr=0.72){
+  let factors=0, types=new Set(), count=0;
+  for(const t of toks){ types.add(t); count++; if(types.size/count<=thr){ factors++; types=new Set(); count=0; } }
+  if(count){ factors += (1-types.size/count)/(1-thr); }
+  return factors ? toks.length/factors : toks.length;
+}
+function mtld(toks){ if(toks.length<20) return 0; const l=toks.map(t=>t.toLowerCase()); return (mtldPass(l)+mtldPass([...l].reverse()))/2; }
+
+function isPrompt(line){
+  if (HEADER.test(line)) return true;
+  if (PROMPT.some(p=>p.test(line))) return true;
+  if (SECOND_OPEN.test(line) && !FIRST.test(line)) return true;
+  const letters = [...line].filter(c=>/[a-z\s]/i.test(c)).length;
+  return letters/line.length < 0.75;
+}
+
+// Split raw text into the writer's responses + the openers of answers to prompts.
+function segment(text, stripPrompts){
+  const responses=[], openers=[]; let afterPrompt=false;
+  for (const raw of text.split("\n")){
+    const line = raw.trim(); if(!line) continue;
+    if (stripPrompts && isPrompt(line)){ afterPrompt=true; continue; }
+    if (line.split(/\s+/).length < 4) continue;
+    responses.push(line);
+    if (afterPrompt){ openers.push(line.split(/\s+/)[0].replace(/^[,.;:]+|[,.;:]+$/g,"")); afterPrompt=false; }
+  }
+  return { responses, openers };
+}
+
+function findTics(docs){
+  const df = new Map();
+  for (const text of docs){
+    const toks = wordsOf(text).map(t=>t.toLowerCase());
+    const seen = new Set();
+    for (const n of [2,3,4]) for (let i=0;i+n<=toks.length;i++){
+      const g = toks.slice(i,i+n);
+      if (g.every(t=>STOP.has(t))) continue;
+      seen.add(g.join(" "));
+    }
+    for (const g of seen) df.set(g, (df.get(g)||0)+1);
+  }
+  return [...df.entries()].filter(([,n])=>n>=3).sort((a,b)=> b[1]-a[1] || b[0].length-a[0].length)
+    .slice(0,10).map(([phrase,n])=>({phrase, docs:n}));
+}
+
+function findErrors(text){
+  const doubled = (text.match(/\b\w*\w,(\w)\b/g) || []).filter(m=>{ const mm=m.match(/(\w),(\w)$/); return mm && mm[1]===mm[2]; });
+  const caseStutters = new Set();
+  for (const m of text.matchAll(/\b([A-Za-z])([A-Za-z])/g)){
+    if (m[1]!==m[2] && m[1].toLowerCase()===m[2].toLowerCase()) caseStutters.add(m[0]);
+  }
+  const lower = (text.match(/[.!?]\s+[a-z]/g) || []).length;
+  return { doubled_keystrokes:[...new Set(doubled)], case_stutters:[...caseStutters], lowercase_starts:lower };
+}
+
+const BINS = [[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,1e6]];
+function buildProfile(rawText, {stripPrompts=true, docs=null}={}){
+  const corpus = docs || [rawText];
+  let allResponses=[], allOpeners=[], perDoc=[];
+  for (const d of corpus){
+    const s = segment(d, stripPrompts);
+    perDoc.push(s.responses.join("\n"));
+    allResponses.push(...s.responses); allOpeners.push(...s.openers);
+  }
+  // If prompt-stripping removed nearly everything (plain prose), keep the prose as-is.
+  if (allResponses.join(" ").split(/\s+/).length < 30){
+    perDoc = corpus.map(d => d.split("\n").map(l=>l.trim()).filter(l=>l.split(/\s+/).length>=4).join("\n"));
+    allResponses = perDoc.join("\n").split("\n").filter(Boolean);
+    allOpeners = [];
+  }
+  const combined = allResponses.join("\n");
+  const toks = wordsOf(combined);
+  if (toks.length < 20) return null;
+  const sents = sentencesOf(combined);
+  const lengths = sents.map(s=>wordsOf(s).length).filter(n=>n>0);
+  const diffs = lengths.slice(1).map((n,i)=>Math.abs(n-lengths[i]));
+  const burst = lengths.length>1 ? mean(diffs)/mean(lengths) : 0;
+
+  const punctDefs = {period:".",comma:",",question:"?",exclamation:"!",semicolon:";",colon:":",apostrophe:"'",dash:"—"};
+  const punctuation = {};
+  for (const [name,ch] of Object.entries(punctDefs)){
+    const rate = combined.split(ch).length-1;
+    const per1k = rate/toks.length*1000;
+    if (per1k>=0.4) punctuation[name]=Math.round(per1k*10)/10;
+  }
+  const openerCounts = new Map();
+  for (const o of allOpeners){ const k=o.toLowerCase(); if(k) openerCounts.set(k,(openerCounts.get(k)||0)+1); }
+  const openers = [...openerCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([word,count])=>({word,count}));
+  const verdictHits = [...openerCounts].filter(([w])=>VERDICT.has(w)).reduce((s,[,n])=>s+n,0);
+  const totalOpeners = allOpeners.length;
+
+  const hist = BINS.map(([lo,hi])=>({label: hi<1e6?`${lo}-${hi}`:`${lo}+`, count: lengths.filter(n=>n>=lo&&n<=hi).length}));
+
+  return {
+    source:"live", documents: corpus.length, words: toks.length, sentences: lengths.length,
+    mean_sentence: Math.round(mean(lengths)*10)/10, median_sentence: median(lengths),
+    stdev_sentence: Math.round(stdev(lengths)*10)/10,
+    shortest: Math.min(...lengths), longest: Math.max(...lengths),
+    burstiness: Math.round(burst*100)/100, mtld: Math.round(mtld(toks)),
+    verdict_first_rate: totalOpeners ? Math.round(verdictHits/totalOpeners*100) : null,
+    histogram: hist, punctuation, openers, tics: findTics(perDoc.filter(Boolean)),
+    errors: Object.assign(findErrors(combined), {likely_typos:[], liveLimited:true}),
+  };
+}
+
+/* ================= .docx reader (browser-native, no libraries) ================= */
+async function inflateRaw(bytes){
+  const ds = new DecompressionStream("deflate-raw");
+  const stream = new Response(bytes).body.pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function readDocx(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  // Find End Of Central Directory (signature 0x06054b50), scanning from the tail.
+  let eocd = -1;
+  for (let i=buf.length-22; i>=0; i--){ if (dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if (eocd<0) throw new Error("not a zip");
+  let cd = dv.getUint32(eocd+16,true), count = dv.getUint16(eocd+10,true), p = cd;
+  for (let i=0;i<count;i++){
+    if (dv.getUint32(p,true)!==0x02014b50) break;
+    const method = dv.getUint16(p+10,true);
+    const compSize = dv.getUint32(p+20,true);
+    const nameLen = dv.getUint16(p+28,true), extraLen = dv.getUint16(p+30,true), commLen = dv.getUint16(p+32,true);
+    const lho = dv.getUint32(p+42,true);
+    const name = new TextDecoder().decode(buf.subarray(p+46, p+46+nameLen));
+    if (name==="word/document.xml"){
+      const lNameLen = dv.getUint16(lho+26,true), lExtra = dv.getUint16(lho+28,true);
+      const dataStart = lho+30+lNameLen+lExtra;
+      const comp = buf.subarray(dataStart, dataStart+compSize);
+      const xmlBytes = method===0 ? comp : await inflateRaw(comp);
+      return new TextDecoder().decode(xmlBytes);
+    }
+    p += 46+nameLen+extraLen+commLen;
+  }
+  throw new Error("no document.xml");
+}
+function docxXmlToText(xml){
+  // Each <w:p> is a paragraph; text lives in <w:t> runs.
+  return xml.split(/<w:p[ >]/).map(p=>{
+    const runs = p.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g) || [];
+    return runs.map(r=>r.replace(/<[^>]+>/g,"")).join("")
+      .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'");
+  }).join("\n");
+}
+
+/* ================= baked example (Luke's validated profile.json) ================= */
+const EXAMPLE = {
+  source:"example", documents:35, words:5559, sentences:474, mean_sentence:11.7, median_sentence:10,
+  stdev_sentence:8.2, shortest:1, longest:56, burstiness:0.6, mtld:77, mean_word_length:4.72, rare_word_rate:5.7, verdict_first_rate:24,
+  histogram:[{label:"1-5",count:99},{label:"6-10",count:144},{label:"11-15",count:121},{label:"16-20",count:56},{label:"21-25",count:24},{label:"26-30",count:10},{label:"31+",count:20}],
+  punctuation:{period:66.9,comma:47.0,colon:9.4,apostrophe:4.3,question:2.3,semicolon:1.4},
+  openers:[{word:"yes",count:9},{word:"it",count:8},{word:"i",count:8},{word:"the",count:7},{word:"because",count:6},{word:"based",count:5}],
+  tics:[{phrase:"should be",docs:6},{phrase:"you can",docs:5},{phrase:"because it",docs:4},{phrase:"based on",docs:4},{phrase:"as well",docs:4},{phrase:"i think",docs:4},{phrase:"can be",docs:4},{phrase:"i do",docs:4}],
+  errors:{doubled_keystrokes:["poisonous,s","legal,l","war,r"],case_stutters:["Ii","Ll"],lowercase_starts:16,
+    likely_typos:[{wrong:"sytoms",suggestion:"symptoms"},{wrong:"intrllrctual",suggestion:"intellectual"},{wrong:"limt",suggestion:"limit"},{wrong:"coing",suggestion:"coping"},{wrong:"soiler",suggestion:"spoiler"}], liveLimited:false},
+};
+
+/* ================= draft feedback (Grammarly-style, on your own words) ================= */
+const WEAK = ["really","very","kind of","super","a lot of","a lot","good","bad","stuff","things","thing","nice","big","totally","basically","actually"];
+const LUKE_DRAFT = "Charlie starts out as kind of an outsider, but then he actually finds some really good friends, which shows he can connect with people even when it's hard. When things got tough, he mostly just tried to ignore them. Writing to his friend was super important for him. We also learn he has PTSD, and that explains a lot about why he acts the way he does.";
+
+function analyzeDraft(text){
+  const sents = sentencesOf(text);
+  if (sents.length < 2) return null;
+  const lens = sents.map(s=>wordsOf(s).length);
+  const m = mean(lens), sd = stdev(lens);
+  const claim = /\b(shows|reveals|argues|demonstrates|because|therefore|represents|symboli[sz]es|proves|suggests|reflects|highlights|matters|is the)\b/i.test(sents[0]);
+  const quotes = (text.match(/["“”]/g) || []).length;
+  const evidence = quotes>=2 || /\b(for example|for instance|according to|such as)\b/i.test(text);
+  const weak = WEAK.filter(w=> new RegExp("\\b"+w.replace(/ /g,"\\s+")+"\\b","i").test(text));
+  const err = findErrors(text);
+  const longCount = lens.filter(n=>n>26).length;
+
+  const draftHTML = sents.map(s=> wordsOf(s).length>26 ? `<span class="s long">${esc(s)}</span>` : `<span class="s">${esc(s)}</span>`).join(" ");
+
+  const R = (rate,why)=>({rate,why});
+  const rubric = [
+    {dim:"Thesis", ...(claim ? R("strong","Your opening states a position, not just a summary.") : R("weak","Your first sentence sets up the topic but doesn't take a stance."))},
+    {dim:"Evidence", ...(evidence ? R("strong","You point to specific detail to support your claims.") : quotes===1 ? R("dev","One piece of evidence — most claims still stand unsupported.") : R("weak","Claims are asserted without a specific quote or detail."))},
+    {dim:"Sentence variety", ...(sd>=6 ? R("strong",`Good range — sentences swing around a ${Math.round(m)}-word average.`) : sd>=3 ? R("dev","Some variety, but the rhythm is fairly even.") : R("weak","Sentences are all a similar length — the rhythm reads flat."))},
+    {dim:"Word choice", ...(weak.length===0 ? R("strong","No filler words standing in for specific ones.") : weak.length<=2 ? R("dev",`A couple of vague words (${weak.slice(0,2).join(", ")}).`) : R("weak",`Leans on vague words: ${weak.slice(0,4).join(", ")}.`))},
+    {dim:"Mechanics", ...((err.doubled_keystrokes.length || err.lowercase_starts>1) ? R("dev","A few slips — lowercase starts or doubled letters.") : R("strong","Clean — no obvious typos."))},
+  ];
+
+  const fixes = [];
+  if(!claim) fixes.push(`<b>Lead with your claim.</b> Your opening &mdash; <span class="quote">&ldquo;${esc(sents[0].slice(0,58))}&hellip;&rdquo;</span> &mdash; describes before it argues. Put your actual point in the first sentence.`);
+  if(longCount) fixes.push(`<b>Vary your sentence length.</b> ${longCount} sentence${longCount>1?"s":""} here run past 26 words. Follow a long one with a short, punchy sentence &mdash; that contrast is what makes a point land.`);
+  if(!evidence) fixes.push(`<b>Back it with evidence.</b> You make claims without a specific quote or detail behind them. Add one concrete example for your strongest point.`);
+  if(weak.length) fixes.push(`<b>Trade vague words for exact ones.</b> You lean on ${weak.slice(0,4).map(w=>`<span class="quote">${esc(w)}</span>`).join(", ")}. Each is a spot where a precise word would say more.`);
+  if(err.lowercase_starts>1) fixes.push(`<b>Small mechanics.</b> ${err.lowercase_starts} sentences start lowercase &mdash; one quick pass fixes those.`);
+  if(!fixes.length) fixes.push(`<b>Strong draft.</b> Nothing major stands out &mdash; tighten a word here and there and you're at an A.`);
+
+  return {draftHTML, m:Math.round(m*10)/10, sents:lens.length, rubric, fixes};
+}
+
+function renderFeedback(text){
+  const a = analyzeDraft(text);
+  const res = $("#fbResult");
+  if(!a){ res.innerHTML = `<div class="card"><p class="readout">Paste at least a couple of sentences you wrote, so there's something to measure.</p></div>`; return; }
+  res.innerHTML = `
+    <div class="card"><h3>Your draft</h3><p class="sub">${a.sents} sentences &middot; ${a.m}-word average &middot; amber underline = a sentence running long for this piece</p>
+      <p class="draft">${a.draftHTML}</p></div>
+    <div class="card"><h3>How it scores</h3><p class="sub">against what an A/B essay does &mdash; the rubric, not a fixed answer key</p>
+      <div class="rubric">${a.rubric.map(r=>`<div class="rubric-item"><div class="top"><span class="dim">${r.dim}</span><span class="rate ${r.rate}">${r.rate==="strong"?"Strong":r.rate==="dev"?"Developing":"Needs work"}</span></div><div class="why">${r.why}</div></div>`).join("")}</div></div>
+    <div class="card"><h3>What to fix, and how</h3><p class="sub">specific changes to your own words</p>
+      <div class="fixes">${a.fixes.map((f,i)=>`<div class="fix"><span class="n">${i+1}</span><div class="body">${f}</div></div>`).join("")}</div>
+      <p class="readout"><strong>What an A adds:</strong> a claim up front, a specific piece of evidence for each point, and sentence length that varies. Those are the moves &mdash; the essay stays yours. It isn't written for you here, on purpose: making these changes yourself is the part that sticks.</p></div>`;
+  window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
+}
+
+// Try the backend for real, model-graded rubric feedback; fall back to the
+// in-browser heuristic (renderFeedback) when no server is reachable.
+async function checkDraft(text){
+  if (text.split(/\s+/).filter(Boolean).length < 12){
+    $("#fbResult").innerHTML = `<div class="card"><p class="readout">Paste a bit more &mdash; at least a couple of sentences you wrote.</p></div>`;
+    return;
+  }
+  $("#fbResult").innerHTML = `<div class="card"><p class="readout">Reading your draft&hellip;</p></div>`;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const res = await fetch("/feedback", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ text }), signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    // 402 is the server saying this one is paid — show the wall rather than
+    // silently serving the weaker in-browser version as if it were the same.
+    if (res.status === 402) return renderUpgrade($("#fbResult"), "Draft Feedback");
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!data.rubric) throw new Error("shape");
+    renderFeedbackLLM(data, text);
+  } catch (e) {
+    renderFeedback(text);
+  }
+  window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
+}
+
+function renderFeedbackLLM(data, text){
+  const a = analyzeDraft(text);
+  const draftCard = a
+    ? `<div class="card"><h3>Your draft</h3><p class="sub">${a.sents} sentences &middot; ${a.m}-word average &middot; amber underline = a sentence running long</p><p class="draft">${a.draftHTML}</p></div>`
+    : "";
+  const rate = r => r === "strong" ? ["strong", "Strong"] : r === "developing" ? ["dev", "Developing"] : ["weak", "Needs work"];
+  const rubric = `<div class="card"><h3>How it scores</h3><p class="sub">against what an A/B essay does &mdash; graded by the model, not keyword-matched</p>
+    <div class="rubric">${(data.rubric || []).map(r => { const [cls, label] = rate(r.rate); return `<div class="rubric-item"><div class="top"><span class="dim">${esc(r.dim)}</span><span class="rate ${cls}">${label}</span></div><div class="why">${esc(r.why)}</div></div>`; }).join("")}</div></div>`;
+  const fixes = `<div class="card"><h3>What to fix, and how</h3><p class="sub">specific changes to your own words</p>
+    <div class="fixes">${(data.fixes || []).map((f, i) => `<div class="fix"><span class="n">${i + 1}</span><div class="body"><b>${esc(f.title)}</b> ${esc(f.detail)}</div></div>`).join("")}</div>
+    <p class="readout">${esc(data.summary || "")}</p></div>`;
+  $("#fbResult").innerHTML = draftCard + rubric + fixes;
+}
+
+/* ================= billing =================
+   Entirely inert unless the server says billing is configured. The published
+   demo and any local install without Stripe keys never see any of it. */
+const BILLING = { enabled:false, plans:[], active:false, status:"unknown" };
+const LICENSE_STORE = "style-engine-license";
+const CLIENT_STORE = "style-engine-client-id";
+
+const licenseKey = () => { try { return localStorage.getItem(LICENSE_STORE) || ""; } catch(e){ return ""; } };
+const setLicenseKey = k => { try { k ? localStorage.setItem(LICENSE_STORE, k) : localStorage.removeItem(LICENSE_STORE); } catch(e){} };
+
+// A random id this browser keeps, so the server can hand back the profile you
+// built last time. Not a login: it identifies a browser, not a person, and
+// clearing site data starts you fresh — which is the point.
+function clientId(){
+  try {
+    let id = localStorage.getItem(CLIENT_STORE);
+    if (!id){
+      id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+      localStorage.setItem(CLIENT_STORE, id);
+    }
+    return id;
+  } catch(e){ return ""; }   // private mode with storage blocked: nothing is saved
+}
+
+// Every call carries whichever token identifies the caller. Sent as headers,
+// never query parameters — a URL ends up in logs and history.
+function billedHeaders(extra){
+  const h = Object.assign({}, extra || {});
+  const k = licenseKey();
+  if (k) h["X-License-Key"] = k;
+  const c = clientId();
+  if (c) h["X-Client-Id"] = c;
+  return h;
+}
+
+async function refreshEntitlement(){
+  try {
+    const cfg = await (await fetch("/billing/config")).json();
+    BILLING.enabled = !!cfg.enabled;
+    BILLING.plans = cfg.plans || [];
+  } catch(e){ BILLING.enabled = false; return; }   // no server: nothing to sell
+  if (!BILLING.enabled) return;
+  try {
+    const st = await (await fetch("/billing/status", { headers: billedHeaders() })).json();
+    BILLING.active = !!st.active;
+    BILLING.status = st.status;
+  } catch(e){ BILLING.active = false; }
+  document.body.setAttribute("data-pro", String(BILLING.active));
+}
+
+// Returning from Stripe. The id in the URL is only a claim — the server checks
+// it against Stripe before issuing anything.
+async function claimCheckout(){
+  const params = new URLSearchParams(location.search);
+  if (params.get("checkout") !== "success") return;
+  const sessionId = params.get("session_id");
+  history.replaceState({}, "", location.pathname);
+  if (!sessionId) return;
+  try {
+    const res = await fetch("/billing/claim", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ session_id: sessionId }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    setLicenseKey(data.license_key);
+    await refreshEntitlement();
+    showLicense(data.license_key);
+  } catch(e){
+    alertCard("Payment went through, but this page couldn't fetch your license key. Reload in a moment, or open the billing portal from the receipt email.");
+  }
+}
+
+function alertCard(msg){
+  const host = $("#cmOut") || $("#fbResult");
+  if (host) host.innerHTML = `<div class="card"><p class="readout">${esc(msg)}</p></div>`;
+}
+
+function showLicense(key){
+  alertCard("");
+  const host = $("#cmOut") || $("#fbResult");
+  if (!host) return;
+  host.innerHTML = `
+    <div class="card">
+      <h3>You're on Pro</h3>
+      <p class="sub">Save this license key. It's how this app knows it's you &mdash; there's no password.</p>
+      <p class="draft" style="user-select:all; font-family:var(--mono,monospace);">${esc(key)}</p>
+      <div class="btn-row" style="justify-content:flex-start; margin-top:12px;">
+        <button class="btn primary" id="licCopy">Copy key</button>
+        <button class="btn" id="licPortal">Manage subscription</button>
+      </div>
+    </div>`;
+  $("#licCopy").addEventListener("click", async ()=>{
+    try { await navigator.clipboard.writeText(key); $("#licCopy").textContent = "Copied"; } catch(e){}
+  });
+  $("#licPortal").addEventListener("click", openPortal);
+}
+
+async function startCheckout(plan){
+  try {
+    const res = await fetch("/billing/checkout", {
+      method:"POST", headers: billedHeaders({ "Content-Type":"application/json" }),
+      body: JSON.stringify({ plan, origin: location.origin }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    location.href = data.url;          // Stripe's hosted page, not ours
+  } catch(e){
+    alertCard("Couldn't open checkout. Check the server is running and its Stripe keys are set.");
+  }
+}
+
+async function openPortal(){
+  try {
+    const res = await fetch("/billing/portal", {
+      method:"POST", headers: billedHeaders({ "Content-Type":"application/json" }),
+      body: JSON.stringify({ origin: location.origin }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    location.href = (await res.json()).url;
+  } catch(e){
+    alertCard("Couldn't open the billing portal for that license key.");
+  }
+}
+
+// Shown when a paid endpoint answers 402. Names what's still free, so the wall
+// reads as a boundary rather than a shutdown.
+function renderUpgrade(host, feature){
+  const plans = BILLING.plans.length ? BILLING.plans
+    : [{id:"monthly", label:"Pro, monthly"}];
+  host.innerHTML = `
+    <div class="card">
+      <h3>${esc(feature)} is part of Pro</h3>
+      <p class="sub">The Mirror stays free &mdash; it runs in your browser and always will. Pro covers the parts that run on the engine: drafting in your voice, rubric feedback, and the cleaner profile read.</p>
+      <div class="btn-row" style="justify-content:flex-start; margin-top:14px;">
+        ${plans.map(p=>`<button class="btn primary" data-plan="${esc(p.id)}">${esc(p.label)}</button>`).join("")}
+      </div>
+      <p class="sub" style="margin-top:16px;">Already subscribed? Paste your license key:</p>
+      <div class="btn-row" style="justify-content:flex-start;">
+        <input id="licInput" class="input" placeholder="se_..." style="min-width:260px;" value="${esc(licenseKey())}">
+        <button class="btn" id="licSave">Use key</button>
+      </div>
+    </div>`;
+  host.querySelectorAll("[data-plan]").forEach(b =>
+    b.addEventListener("click", ()=> startCheckout(b.dataset.plan)));
+  $("#licSave").addEventListener("click", async ()=>{
+    setLicenseKey($("#licInput").value.trim());
+    await refreshEntitlement();
+    host.innerHTML = BILLING.active
+      ? `<div class="card"><p class="readout">Key accepted &mdash; ${esc(feature)} is unlocked. Try again.</p></div>`
+      : `<div class="card"><p class="readout">That key isn't active. Check it, or subscribe above.</p></div>`;
+  });
+}
+
+/* ================= render ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const pct = (v,max) => max ? Math.round(v/max*1000)/10 : 0;
+
+function readouts(p){
+  const r = {};
+  r.sentence = p.mean_sentence < 14
+    ? `Typical prose runs 15&ndash;20 words a sentence. You sit at <strong>${p.mean_sentence}</strong>, and the spread reaches a ${p.longest}-word maximum &mdash; that swing between short and long is what keeps writing from sounding mechanical.`
+    : `Your sentences average <strong>${p.mean_sentence}</strong> words, in the normal range for prose, ranging up to ${p.longest}.`;
+  const semi = p.punctuation.semicolon;
+  r.punct = (semi===undefined || semi<0.5)
+    ? `You essentially never reach for a semicolon. Not a fault &mdash; just a fact about how you write.`
+    : `Your heaviest mark is the period, at <strong>${p.punctuation.period||"&mdash;"}</strong> per thousand words.`;
+  r.openers = p.verdict_first_rate!=null
+    ? `<strong>${p.verdict_first_rate}%</strong> of your answers commit to a position in the first few words, then justify it. Most students spend a sentence warming up before they say anything.`
+    : `This looks like continuous prose rather than answers to questions, so there's no verdict-opening pattern to measure here.`;
+  return r;
+}
+
+// "saved today" / "saved 30 Jul" — a restored profile shouldn't claim it was
+// measured just now, and a bare ISO timestamp reads like a log line.
+function savedWhen(iso){
+  if (!iso) return "earlier";
+  const then = new Date(iso);
+  if (isNaN(then)) return "earlier";
+  const days = Math.floor((Date.now() - then) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return then.toLocaleDateString(undefined, { day:"numeric", month:"short" });
+}
+
+function renderMirror(p, animate){
+  $("#tallyDocs").textContent = p.documents;
+  const who = p.source==="example" ? "the example corpus" : "your writing";
+  $("#mirrorSummary").innerHTML = `${p.documents} document${p.documents>1?"s":""} &middot; ${p.words.toLocaleString()} words of ${who} &middot; ${p.sentences} sentences`;
+  // Three different things produced these numbers and they don't agree exactly,
+  // so the panel says which one did rather than letting the reader assume.
+  const engineRun = p.source==="server" || p.source==="saved";
+  $("#mirrorProvenance").innerHTML = p.source==="example"
+    ? `<b>Example</b> &mdash; a validated corpus, computed by the Python engine`
+    : engineRun
+    ? `<b>Measured</b> &mdash; computed by the engine on your machine, ${p.segmentation==="llm"
+        ? `prompts separated by the model` : `prompts separated by pattern rules`}${
+        p.source==="saved" ? ` &middot; saved ${savedWhen(p.saved_at)}` : ``}`
+    : `<b>Measured</b> &mdash; computed live, in your browser, just now`;
+
+  const R = readouts(p);
+  const punctMax = Math.max(...Object.values(p.punctuation));
+  const openMax = p.openers.length ? Math.max(...p.openers.map(o=>o.count)) : 1;
+  const histMax = Math.max(...p.histogram.map(h=>h.count));
+  const e = p.errors;
+
+  // Hero — the thesis of the whole tool: your sentence rhythm, measured.
+  const hero = `
+    <div class="hero card reveal">
+      <div class="hero-num"><span class="hero-value" data-count="${p.mean_sentence}" data-dec="1">0</span>
+        <span class="hero-unit">words per sentence, on average &mdash; your rhythm, measured</span></div>
+      <div class="hero-sky">${p.histogram.map(h=>`<div class="col2" title="${h.count} sentences of ${h.label} words"><div class="bar" data-h="${pct(h.count,histMax)}"></div></div>`).join("")}</div>
+      <div class="hero-scale">${p.histogram.map(h=>`<span>${h.label}</span>`).join("")}</div>
+      <div class="hero-annot"><span>range <b>${p.shortest}&ndash;${p.longest}</b></span><span>variation <b>${p.burstiness}</b></span><span><b>${p.sentences}</b> sentences measured</span></div>
+      <p class="readout">${R.sentence}</p>
+    </div>`;
+
+  const tiles = `
+    <div class="tiles">
+      <div class="tile"><span class="label">Burstiness</span><span class="value" data-count="${p.burstiness}" data-dec="2">0</span><span class="unit">length variation</span></div>
+      <div class="tile"><span class="label">Lexical range</span><span class="value" data-count="${p.mtld}" data-dec="0">0</span><span class="unit">MTLD</span></div>
+      <div class="tile"><span class="label">Verdict first</span><span class="value">${p.verdict_first_rate!=null?`<span data-count="${p.verdict_first_rate}" data-dec="0">0</span><span class="unit">%</span>`:"&mdash;"}</span><span class="unit">of answers</span></div>
+    </div>`;
+
+  const hist = `
+    <div class="card reveal"><h3>How long your sentences run</h3><p class="sub">${p.sentences} sentences, grouped by word count</p>
+      <div class="hist">${p.histogram.map(h=>`<div class="col" title="${h.count} sentences of ${h.label} words"><span class="n">${h.count}</span><div class="bar" data-h="${pct(h.count,histMax)}"></div></div>`).join("")}</div>
+      <div class="hist-axis">${p.histogram.map(h=>`<span>${h.label}</span>`).join("")}</div>
+      <p class="axis-title">words per sentence</p>
+      <p class="readout">${R.sentence}</p>
+    </div>`;
+
+  const punct = `
+    <div class="card reveal"><h3>Punctuation fingerprint</h3><p class="sub">marks per 1,000 words</p>
+      <div class="rows">${Object.entries(p.punctuation).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><span class="key">${k}</span><div class="track"><div class="fill" data-w="${pct(v,punctMax)}"></div></div><span class="val mono">${v}</span></div>`).join("")}</div>
+      <p class="readout">${R.punct}</p></div>`;
+
+  const openers = p.openers.length ? `
+    <div class="card reveal"><h3>How you open an answer</h3><p class="sub">first word, where you answer a question directly</p>
+      <div class="rows">${p.openers.map(o=>`<div class="row"><span class="key">${esc(o.word)}</span><div class="track"><div class="fill" data-w="${pct(o.count,openMax)}"></div></div><span class="val mono">${o.count}</span></div>`).join("")}</div>
+      <p class="readout">${R.openers}</p></div>` : `
+    <div class="card reveal"><h3>How you open an answer</h3><p class="sub">needs question-and-answer work</p><p class="readout">${R.openers}</p></div>`;
+
+  const tics = p.tics.length ? `
+    <div class="card reveal"><h3>Phrases you reach for</h3><p class="sub">counted by how many separate documents each appears in</p>
+      <div class="chips">${p.tics.map(t=>`<span class="chip">${esc(t.phrase)} <span class="count">${t.docs} doc${t.docs>1?"s":""}</span></span>`).join("")}</div></div>` : "";
+
+  const typos = e.liveLimited
+    ? `<div class="card reveal"><h3>Misspellings</h3><p class="sub">needs the full dictionary</p><p class="readout">Live analysis flags transcription slips (left) exactly. Matching typos against the 40,000-word dictionary runs in the Python engine &mdash; drop your file through <span class="mono">ingest.py</span> for that pass.</p></div>`
+    : `<div class="card reveal"><h3>Misspellings</h3><p class="sub">matched against a 40,000-word dictionary</p><ul class="errlist">${e.likely_typos.map(t=>`<li><span class="bad mono">${esc(t.wrong)}</span> <span class="arrow">&rarr;</span> <span class="fix mono">${esc(t.suggestion)}</span></li>`).join("")}</ul><p class="readout"><strong>intrllrctual</strong> is a finger-position slip, not a vocabulary gap &mdash; every wrong letter sits next to the right one on the keyboard. A spellchecker can't tell those apart.</p></div>`;
+
+  const errs = `
+    <div class="grid-2">
+      <div class="card reveal"><h3>Transcription slips</h3><p class="sub">your hands outrunning you &mdash; not vocabulary</p>
+        <ul class="errlist">
+          ${e.doubled_keystrokes.slice(0,6).map(d=>`<li><span class="bad mono">${esc(d)}</span></li>`).join("") || `<li><span class="arrow">none detected</span></li>`}
+          ${e.case_stutters.length?`<li><span class="bad mono">${e.case_stutters.map(esc).join("</span> <span class='arrow'>&middot;</span> <span class='bad mono'>")}</span> <span class="arrow">case stutters</span></li>`:""}
+          <li><span class="num">${e.lowercase_starts}</span> <span class="arrow">sentences starting lowercase</span></li>
+        </ul>
+        <p class="readout">Every one of these is a keystroke problem &mdash; a letter typed twice, or a missed shift. Nothing here is a word you didn't know.</p></div>
+      ${typos}
+    </div>`;
+
+  $("#mirrorBody").innerHTML = hero + tiles + `<div class="grid-2">${punct}${openers}</div>` + tics + errs;
+  $("#mirrorFootnote").innerHTML = p.source==="example"
+    ? `Teacher prompts, group work and personal reflections are excluded. Segmentation is heuristic, so a little prompt text survives &mdash; visible in phrases like &ldquo;based on&rdquo;. Ten unrecognised words were left unclassified rather than guessed at.`
+    : engineRun
+    ? (p.segmentation==="llm"
+        ? `Computed by the Python engine on your machine. A model read each document and kept only your own writing, so teacher prompts aren't counted as your voice.`
+        : `Computed by the Python engine on your machine. Prompt-stripping used pattern rules &mdash; set an API key on the server for a cleaner separation.`)
+    : `Computed in your browser from what you dropped in. Prompt-stripping is heuristic; misspelling detection and rare-word rate run in the full Python engine, not here.`;
+
+  if (animate && !REDUCED) runAnimations(); else finalizeStatic();
+}
+
+/* ================= animations ================= */
+function countUp(el){
+  const to = parseFloat(el.dataset.count), dec = parseInt(el.dataset.dec,10);
+  if (REDUCED){ el.textContent = to.toFixed(dec); return; }
+  const dur = 900, t0 = performance.now();
+  function frame(t){
+    const k = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-k,3);
+    el.textContent = (to*e).toFixed(dec);
+    if (k<1) requestAnimationFrame(frame); else el.textContent = to.toFixed(dec);
+  }
+  requestAnimationFrame(frame);
+}
+function runAnimations(){
+  document.querySelectorAll("#mirrorBody [data-count]").forEach(countUp);
+  const cards = [...document.querySelectorAll("#mirrorBody .reveal")];
+  cards.forEach((c,i)=> setTimeout(()=>{
+    c.classList.add("in");
+    c.querySelectorAll(".bar").forEach(b=> b.style.height = b.dataset.h+"%");
+    c.querySelectorAll(".fill").forEach((f,j)=>{ f.style.transitionDelay=(j*35)+"ms"; f.style.width=f.dataset.w+"%"; });
+  }, 120 + i*90));
+}
+function finalizeStatic(){
+  document.querySelectorAll("#mirrorBody [data-count]").forEach(el=> el.textContent = parseFloat(el.dataset.count).toFixed(parseInt(el.dataset.dec,10)));
+  document.querySelectorAll("#mirrorBody .reveal").forEach(c=>c.classList.add("in"));
+  document.querySelectorAll("#mirrorBody .bar").forEach(b=> b.style.height=b.dataset.h+"%");
+  document.querySelectorAll("#mirrorBody .fill").forEach(f=> f.style.width=f.dataset.w+"%");
+}
+
+/* ================= intake rhythm sparkline ================= */
+(function(){
+  const heights = [30,12,26,8,34,18,22,6,28,14,32,10,24];
+  const step = 440/(heights.length-1);
+  const d = heights.map((h,i)=>`${i?"L":"M"}${(i*step).toFixed(1)} ${(45-h).toFixed(1)}`).join(" ");
+  const path = $("#rhythmPath"); path.setAttribute("d", d);
+  if (!REDUCED){
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = len; path.style.strokeDashoffset = len;
+    path.animate([{strokeDashoffset:len},{strokeDashoffset:0}], {duration:1400, delay:400, easing:"ease-in-out", fill:"forwards"});
+  }
+})();
+
+/* ================= compose (voice writing assistant) ================= */
+let ACTIVE_PROFILE = null;
+
+// Same voice rules as compose.py's describe_voice(), so the panel shows exactly
+// what the local generator will be told.
+// A recurring phrase is only your habit if you wrote it. Prompt text that
+// survives segmentation is second-person or scaffolding ("your body", "based
+// on"), and listing it back as your voice is worse than listing nothing.
+const PROMPT_SHAPED = /^(you|your|based on|according to|the following|in the|should|must|explain|describe|list|complete|write)\b/i;
+const ownPhrases = p => (p.tics || []).map(t => t.phrase).filter(x => !PROMPT_SHAPED.test(x)).slice(0, 5);
+
+function describeVoice(p){
+  const out = [];
+  if (p.mean_sentence != null){
+    // The typical band, not the extremes — quoting "1 to 56" reads as licence
+    // to write a 56-word sentence in a three-line text.
+    let line = `Sentences average about ${p.mean_sentence} words`;
+    if (p.stdev_sentence) line += `, with most between ${Math.max(1, Math.round(p.mean_sentence - p.stdev_sentence))} and ${Math.round(p.mean_sentence + p.stdev_sentence)}`;
+    out.push(line + (p.mean_sentence < 14 ? ". Short and direct; no padding." : ". Room to breathe, but no rambling."));
+  }
+  if ((p.verdict_first_rate || 0) >= 15)
+    out.push("You lead with the point, then explain — put the ask or conclusion first.");
+  out.push((p.burstiness || 0) >= 0.5
+    ? "Your sentence lengths swing a lot — put a very short sentence next to a long one. Three similar lengths in a row is what sounds machine-made."
+    : "Your sentence lengths stay fairly even.");
+  const mwl = p.mean_word_length;
+  if (mwl != null){
+    if (mwl < 4.9) out.push(`Short, plain, everyday words — about ${mwl} letters. Don't fancy it up.`);
+    else if (mwl >= 5.3) out.push(`Longer, more precise words — about ${mwl} letters.`);
+  }
+  // An absent mark means never: the profile drops anything under 0.4 per 1,000
+  // words. Reading a missing key as "unknown" skipped this line for exactly the
+  // writers it describes.
+  const punct = p.punctuation || {};
+  const never = [["semicolon","semicolons"], ["exclamation","exclamation points"], ["dash","em dashes"]]
+    .filter(([k]) => (punct[k] || 0) < 1).map(([, label]) => label);
+  if (never.length) out.push(`You almost never use ${never.join(", ")}.`);
+  if (punct.comma) out.push(`About ${punct.comma} commas per 1,000 words.`);
+  const phrases = ownPhrases(p);
+  if (phrases.length) out.push("Phrases that sound like you: " + phrases.map(x => `“${x}”`).join(", ") + ".");
+  if ((p.samples || []).length)
+    out.push(`${p.samples.length} of your own sentences go in as examples of the sound.`);
+  return out;
+}
+
+function renderVoice(){
+  const p = ACTIVE_PROFILE;
+  if (!p) return;
+  $("#cmVoice").innerHTML = `<div class="voice-list">${describeVoice(p).map(t =>
+    `<div class="voice-item"><span class="dot2"></span><span>${esc(t)}</span></div>`).join("")}</div>`;
+  $("#composeProvenance").innerHTML = p.source === "example"
+    ? `<b>Example voice</b> — drop your own work in “Analyze another” to use yours`
+    : `<b>Your voice</b> — measured from what you dropped in`;
+}
+
+async function draftIt(){
+  const intent = $("#cmIntent").value.trim();
+  if (!intent){ $("#cmOut").innerHTML = `<div class="card"><p class="readout">Type what you want to say first.</p></div>`; return; }
+  const type = $("#cmType").value, to = $("#cmTo").value.trim(), polish = $("#cmPolish").value;
+  const question = type === "question" ? ($("#cmQuestion").value.trim() || null) : null;
+
+  // Try the local backend (same origin, served by app.py). If it isn't there —
+  // the published demo, or no server running — fall back to a copy-a-command.
+  $("#cmOut").innerHTML = `<div class="card"><p class="readout">Drafting in your voice&hellip;</p></div>`;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000); // generation can take a few seconds
+    const res = await fetch("/compose", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ profile: ACTIVE_PROFILE, intent, type, to: to || null, polish, question }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (res.status === 402) return renderUpgrade($("#cmOut"), "Compose");
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!data.draft) throw new Error("empty");
+    renderDraft(data.draft, data.match);
+  } catch (e) {
+    renderCommandFallback(intent, type, to, polish, question);
+  }
+}
+
+// The engine scores every draft against the profile and rewrites once if it
+// drifted, so the score shown is the kept draft's — evidence, not a promise.
+function matchLine(match){
+  if (!match || !match.measurable) return "";
+  const cls = match.score >= 72 ? "ok" : "warn";
+  const detail = match.tells && match.tells.length
+    ? `still has: ${match.tells.join(", ")}`
+    : (match.off && match.off.length ? `drifts on ${match.off.join(", ")}` : "matches your measured voice");
+  return `<p class="sub match-${cls}">Voice match <b>${match.score}/100</b> &mdash; ${esc(detail)}</p>`;
+}
+
+function renderDraft(draft, match){
+  $("#cmOut").innerHTML = `
+    <div class="card">
+      <h3>Your draft</h3>
+      <p class="sub">written in your voice &mdash; read it, tweak it, send it</p>
+      <p class="draft" style="white-space:pre-wrap;">${esc(draft)}</p>
+      ${matchLine(match)}
+      <div class="btn-row" style="justify-content:flex-start; margin-top:12px;">
+        <button class="btn primary" id="cmCopyDraft">Copy</button>
+        <button class="btn" id="cmRedo">Redraft</button>
+      </div>
+    </div>`;
+  $("#cmCopyDraft").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(draft); $("#cmCopyDraft").textContent = "Copied ✓"; }
+    catch { $("#cmCopyDraft").textContent = "Select, then Ctrl+C"; }
+  });
+  $("#cmRedo").addEventListener("click", draftIt);
+}
+
+function renderCommandFallback(intent, type, to, polish, question){
+  const q = s => s.replace(/"/g, '\\"');
+  let cmd = `python compose.py "${q(intent)}" --type ${type}`;
+  if (type === "question" && question) cmd += ` --question "${q(question)}"`;
+  if (to) cmd += ` --to "${q(to)}"`;
+  cmd += ` --polish ${polish}`;
+
+  $("#cmOut").innerHTML = `
+    <div class="card">
+      <h3>Ready to draft</h3>
+      <p class="sub">no local server detected &mdash; here's the command that drafts the ${esc(type)} in your voice</p>
+      <div class="cmd" id="cmCmd">${esc(cmd)}</div>
+      <div class="btn-row" style="justify-content:flex-start; margin-top:12px;">
+        <button class="btn primary" id="cmCopy">Copy command</button>
+      </div>
+      <p class="readout">Run it with your own key (set <span class="mono">ANTHROPIC_API_KEY</span>) &mdash; or start the backend (<span class="mono">uvicorn app:app</span>) and open it from there to draft right here in the page. Either way it avoids the usual AI tells so it reads as you. Your own messages; nothing here is schoolwork.</p>
+    </div>`;
+
+  $("#cmCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(cmd); $("#cmCopy").textContent = "Copied ✓"; }
+    catch {
+      const r = document.createRange(); r.selectNode($("#cmCmd"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      $("#cmCopy").textContent = "Selected — press Ctrl+C";
+    }
+  });
+}
+
+function toggleQuestion(){
+  const isQ = $("#cmType").value === "question";
+  $("#cmQuestionField").style.display = isQ ? "" : "none";
+  const label = document.querySelector('label[for="cmIntent"]');
+  const box = $("#cmIntent");
+  if (isQ){
+    label.textContent = "Your answer — the gist to say back";
+    box.placeholder = "the substance of your reply — it phrases it in your voice; it won't look anything up or make it up";
+  } else {
+    label.textContent = "What you want to say";
+    box.placeholder = "ask my manager to switch my Saturday shift to Sunday — Owen said he'll cover";
+  }
+}
+
+function wireCompose(){
+  $("#cmBuild").addEventListener("click", draftIt);
+  $("#cmType").addEventListener("change", toggleQuestion);
+  toggleQuestion();
+}
+
+/* ================= flow ================= */
+function enterApp(profile){
+  ACTIVE_PROFILE = profile;
+  renderVoice();
+  renderMirror(profile, true);
+  const intake = $("#intake"), app = $("#app");
+  intake.classList.add("gone");
+  app.hidden = false;
+  document.querySelectorAll(".nav button").forEach(b=>b.setAttribute("aria-current", String(b.dataset.panel==="mirror")));
+  document.querySelectorAll(".panel").forEach(pl=>pl.setAttribute("data-active", String(pl.dataset.panel==="mirror")));
+  setTimeout(()=>{ intake.style.display="none"; }, 520);
+  window.scrollTo(0,0);
+}
+function showReading(){
+  $("#actions").innerHTML = `<div class="reading"><div class="label">Reading your writing&hellip;</div><div class="scan"></div></div>`;
+}
+// Inline feedback only — a sandboxed artifact iframe can silently swallow alert().
+function fail(msg){
+  const box = $("#pasteBtn");
+  if (box){ // intake still showing its controls: put the error under the buttons
+    let el = $("#intakeError");
+    if (!el){ el = document.createElement("div"); el.id="intakeError"; el.className="intake-error"; $("#actions").appendChild(el); }
+    el.innerHTML = msg;
+  } else { // the reading spinner replaced the controls: swap in an error + restart
+    $("#actions").innerHTML = `<div class="intake-error">${msg}</div><div class="btn-row"><button class="btn primary" onclick="location.reload()">Start over</button></div>`;
+  }
+}
+
+/* ============ saved profiles ============
+   The server files each profile under this browser's id, so a return visit
+   opens the mirror it already measured instead of an empty dropzone. Offered
+   as a button rather than done automatically — "start over" has to mean it. */
+let SAVED_PROFILE = null;
+
+async function findSaved(){
+  try {
+    const res = await fetch("/profiles/latest", { headers: billedHeaders() });
+    if (!res.ok) return;                     // 404 first visit, 400 no id, or no server
+    SAVED_PROFILE = await res.json();
+    SAVED_PROFILE.source = "saved";          // the engine measured it, on an earlier visit
+  } catch(e){ return; }                      // static hosting, no backend
+  const row = $("#savedRow");
+  if (!row || !SAVED_PROFILE) return;
+  const docs = SAVED_PROFILE.documents;
+  $("#savedBtn").textContent = docs
+    ? `Open my saved profile (${docs} document${docs === 1 ? "" : "s"})`
+    : "Open my saved profile";
+  row.hidden = false;
+}
+
+async function forgetSaved(){
+  try {
+    await fetch("/profiles", { method:"DELETE", headers: billedHeaders() });
+  } catch(e){}
+  SAVED_PROFILE = null;
+  const row = $("#savedRow");
+  if (row) row.hidden = true;
+}
+
+async function handleFiles(files){
+  // Prefer the local backend for .docx/.zip — it runs the full Python engine
+  // (dictionary-based misspelling detection, rare-word rate) on the real files.
+  // Falls back to in-browser compute, which is all the published demo can do.
+  const forServer = [...files].filter(f => /\.(docx|zip)$/i.test(f.name));
+  if (forServer.length){
+    try {
+      const fd = new FormData();
+      forServer.forEach(f => fd.append("files", f, f.name));
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      // Profiling is free; the key only decides whether the server splits
+      // prompts from answers with the model or with the pattern rules.
+      const res = await fetch("/profile", {
+        method: "POST", body: fd, headers: billedHeaders(), signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok){
+        const profile = await res.json();
+        profile.source = "server";   // the engine measured it, not this page
+        enterApp(profile);
+        return;
+      }
+    } catch (e) { /* no backend reachable — fall through to in-browser compute */ }
+  }
+
+  // In-browser fallback.
+  const texts = [];
+  for (const file of files){
+    try {
+      if (file.name.toLowerCase().endsWith(".docx")){
+        texts.push(docxXmlToText(await readDocx(file)));
+      } else {
+        texts.push(await file.text());
+      }
+    } catch(err){
+      fail(`Couldn't read ${file.name} in the browser. Try pasting its text instead, or run it through ingest.py for full .docx support.`);
+    }
+  }
+  const joined = texts.join("\n\n");
+  if (!joined.trim()){ return fail("Couldn't read any text from that. Paste the writing instead, or try a different file."); }
+  const profile = buildProfile(joined, {stripPrompts:true, docs: texts.length>1?texts:null});
+  if (!profile){ return fail("That didn't have enough of your own writing to measure. Try a longer sample."); }
+  enterApp(profile);
+}
+
+function wire(){
+  const dz = $("#dropzone"), fi = $("#fileInput");
+  dz.addEventListener("click", ()=> fi.click());
+  dz.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fi.click(); } });
+  fi.addEventListener("change", ()=>{ if(fi.files.length){ showReading(); handleFiles([...fi.files]); } });
+  ;["dragenter","dragover"].forEach(ev=> dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.add("drag"); }));
+  ;["dragleave","drop"].forEach(ev=> dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.remove("drag"); }));
+  dz.addEventListener("drop", e=>{ const f=[...(e.dataTransfer?.files||[])]; if(f.length){ showReading(); handleFiles(f); } });
+
+  $("#pasteBtn").addEventListener("click", ()=>{
+    const text = $("#pasteBox").value.trim();
+    if (text.split(/\s+/).length < 20) return fail("Paste a bit more &mdash; at least a few sentences of your own writing.");
+    const profile = buildProfile(text, {stripPrompts:true});
+    if (!profile) return fail("Couldn't find enough writing in that. Try a longer sample.");
+    enterApp(profile);
+  });
+  $("#exampleBtn").addEventListener("click", ()=> enterApp(EXAMPLE));
+  $("#savedBtn").addEventListener("click", ()=>{ if (SAVED_PROFILE) enterApp(SAVED_PROFILE); });
+  $("#forgetBtn").addEventListener("click", forgetSaved);
+
+  $("#fbCheck").addEventListener("click", ()=>{ checkDraft($("#fbBox").value.trim()); });
+  $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = LUKE_DRAFT; checkDraft(LUKE_DRAFT); });
+  wireCompose();
+
+  document.querySelectorAll(".nav button").forEach(btn=> btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".nav button").forEach(b=>b.setAttribute("aria-current", String(b===btn)));
+    document.querySelectorAll(".panel").forEach(pl=>pl.setAttribute("data-active", String(pl.dataset.panel===btn.dataset.panel)));
+    window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
+  }));
+  $("#restart").addEventListener("click", ()=> location.reload());
+  $("#themeToggle").addEventListener("click", ()=>{
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur==="dark" ? "light" : cur==="light" ? "dark"
+      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "dark");
+    document.documentElement.setAttribute("data-theme", next);
+  });
+}
+wire();
+// Ask the server whether anything is being sold, finish any checkout the
+// visitor is coming back from, then offer whatever profile it already holds
+// for this browser. All three no-op without a backend.
+refreshEntitlement().then(claimCheckout).then(findSaved);
+</script>

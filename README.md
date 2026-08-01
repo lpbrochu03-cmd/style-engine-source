@@ -1,0 +1,179 @@
+# Style Engine — demo
+
+Reads a corpus of your own schoolwork and reports the patterns it finds in your
+writing. Nothing is generated; nothing is submitted anywhere.
+
+## Front door — works on anyone's export, no account
+
+```
+pip install python-docx wordfreq
+python ingest.py <folder-or-zip>        # then open dashboard.html
+```
+
+Point it at a folder of `.docx` files or a Google Takeout / Drive-download zip.
+It figures out whose work it is, builds the profile, and writes `profile.json`.
+
+```
+python ingest.py ~/Downloads/Takeout.zip
+python ingest.py ./my-essays --name "Ada Lovelace"   # if auto-detect guesses wrong
+python ingest.py ./my-essays --no-llm                # rules only, no API calls
+```
+
+Separating your answers from the teacher's prompts is done by the model when
+`ANTHROPIC_API_KEY` is set (`pip install anthropic`) and by pattern rules when
+it isn't — the run prints which one it used, and the profile records it. The
+model's answers are cached in `.segment_cache.json`, keyed by document content,
+so re-running the same export costs nothing.
+
+Extraction is mechanical, so the default model is `claude-sonnet-5` — a whole
+export is one cheap call per document. `set STYLE_ENGINE_SEGMENT_MODEL=claude-opus-5`
+for a corpus messy enough to need it; changing it invalidates the cache.
+
+**Why a local drop instead of "connect your Google account":** school Google
+accounts (Workspace for Education) block third-party API access at the district
+level, and that block is by design — it hits every student, not just one, and
+there is no legitimate way around it. So the front door never touches an
+account. The student exports their own work the normal way (File → Download, or
+[Google Takeout](https://takeout.google.com)) and drops it in. This needs no
+admin approval and works for any student in any district on day one.
+
+The two account-based paths a real edtech product would add later — OAuth app
+verification plus per-district allowlisting, or a personal-account connection —
+are noted in *Next*, but neither is needed to use this.
+
+### How it decides whose writing it is
+
+Classroom prepends the student's name to every submission (`Ada Lovelace -
+Essay.docx`). When one name dominates the export, `ingest.py` filters to it and
+drops classmates' shared files. When no name dominates — a personal Takeout,
+already single-author — it uses every document. A wrong `--name` falls back to
+using everything rather than failing.
+
+## Text demo (Luke's validated corpus)
+
+```
+python demo.py [corpus_dir]
+```
+
+`corpus_dir` is a folder of `.docx` files exported from Google Drive. Defaults
+to the extracted Drive dump in the session scratchpad. Unlike the front door,
+this applies Luke's specific exclusions (group work, personal reflections), so
+it reproduces the exact numbers behind the dashboard.
+
+## How it works
+
+**`segment.py`** — Classroom worksheets interleave the teacher's questions with
+the student's answers in one document, so raw extraction gives you a profile of
+your teacher's writing as much as your own.
+
+Formatting can't separate them: bold, italic, colour and font are inconsistent
+across files, and in `Drug Opinions.docx` the colour coding is actually
+inverted. So classification is by shape — interrogatives, imperative openings,
+form scaffolding (`Name:___`), fill-in rules, URLs, and lines that open in
+second person without any first person.
+
+Two exclusion sets are applied. Group work is dropped because mixed authorship
+corrupts a profile worse than leftover prompts do. Personal reflections
+(self-concept questionnaire, letter to future self) are dropped by default —
+they're the student's writing but they're self-disclosure, and the real app
+should make this a user-facing toggle rather than a constant.
+
+**`features.py`** — interpretable metrics only. Every number is one you can
+show a writer and defend in a sentence:
+
+- Sentence rhythm: mean, median, spread, and burstiness (how much consecutive
+  sentences differ, scaled by average length)
+- MTLD for lexical diversity — length-independent, unlike type-token ratio
+- Punctuation rates per 1,000 words
+- Answer openers, counted only where a response directly follows a prompt
+- Recurring phrases by *document* frequency, not raw count — a phrase repeated
+  within one document is that document's subject; across five it's a habit
+- Error signature, split into transcription slips (doubled keystrokes, case
+  stutters, lowercase sentence starts) and vocabulary gaps
+
+The split on errors is the point. A doubled keystroke means the hands outran
+the writer; an unrecognised word may mean they don't know it. Different
+diagnosis, different advice, and a spellchecker collapses both into one.
+
+**`ingest.py`** — the front door. Unzips a Takeout/Drive archive if needed
+(rejecting path-traversal entries and archives over 500MB), gathers every
+`.docx`, auto-detects the author, and writes `profile.json`.
+
+**`llm_segment.py`** — the same split done by the model, one call per document,
+which is what clears the last of the prompt leakage. `segment_best()` is the
+entry point everything uses: model when credentials resolve, rules when they
+don't, and per-document fallback in between, so one unreadable worksheet costs
+that worksheet rather than the whole run. It never claims a method that didn't
+run — a corpus the model never successfully touched reports as `rules`.
+
+**`voice_match.py`** — scores a draft against a profile, so "written in your
+voice" is checked rather than claimed. Compose drafts, scores, and if the draft
+drifted, rewrites it once against the specific drift ("sentences run long — 15
+words vs your 11.7") instead of asking vaguely for something better. The
+revision is kept only if it scores higher.
+
+The tolerances are one-sided on purpose. A message plainer, shorter and less
+comma-heavy than your schoolwork is just a text message; one that is fancier,
+longer and flatter is generated prose wearing your name. Read the score as *how
+far this drifted toward machine writing*, not *how identical this is to you*.
+On the corpus behind the demo: his own held-out writing scores 82, a plain
+message in his register 93, clean formal prose 48, a stock AI business email 0.
+It also flags the phrases that give generated text away — "I hope this finds you
+well", "Moreover", "delve", the "not just X, but Y" swell.
+
+```
+python voice_match.py draft.txt        # score any text, no API key needed
+```
+
+**`profile_builder.py`** — one function that turns a segmented corpus into the
+profile JSON, shared by the front door, the API and the demo export so the
+numbers are computed exactly one way. It also picks `samples`: eight of the
+writer's own sentences, which is the strongest single input to reproducing how
+they sound — describing a voice in numbers only goes so far. Exemplars are drawn
+only from lines positioned as answers to a prompt and filtered hard, because a
+teacher's sentence quoted back as "this is how you sound" teaches the wrong
+voice outright.
+
+**`demo.py`** — renders the profile as plain English.
+
+## Known limitations
+
+- **The no-key path is heuristic.** Without a key, segmentation falls to the
+  pattern rules and roughly 5–10% of teacher prompt text survives — visible as
+  phrases like `"the following"` and `"your body"` in the recurring-phrases
+  output. With a key the model does the split and those leaks go; the rules stay
+  so the demo always runs. The two don't give identical numbers, which is why
+  every profile carries a `segmentation` field saying which produced it.
+- **Typo matching is edit-distance only**, so phonetic collapses like
+  `aclolol` → `alcohol` fall through to the unclassified bucket. A real
+  spellchecker or a phonetic algorithm (Metaphone) would catch them.
+- **No POS metrics.** Adjective density, adverb density and passive-voice rate
+  need spaCy and a 50MB model download. Worth adding; nothing above needs it.
+- **The corpus is short-answer worksheets, not essays.** The profile describes
+  how this writer answers questions in one to three sentences. It does not
+  describe how they write essays, because there are none in the corpus.
+
+## Next
+
+- Recency weighting (exponential decay, ~120-day half-life) once samples carry
+  timestamps — Drive export loses them, the Classroom API keeps them
+- A "your writing over time" view. `GET /snapshots` already returns the series
+  per user; nothing draws it yet.
+- The Assignments and Test Prep panels are still sample data, and say so on
+  screen. Make them real or cut them before strangers see the app.
+
+Done since: the browser app talks to the backend for profiling, Compose and
+Draft Feedback; profiles are stored per user and offered back on a return
+visit; the server has CORS, rate limits, and license-key email.
+
+### Account-based paths (only if this becomes a real product)
+
+Neither is needed for local use; both are the legitimate ways to add live
+Classroom sync later.
+
+- **Personal account:** the Classroom/Drive API works normally on a personal
+  Google account, so a student could connect one and copy work into it.
+- **District approval:** OAuth app verification (a security assessment, since
+  Classroom + Drive are restricted scopes) plus each district admin trusting the
+  app's client ID. This is how Quizlet and Kahoot reach schools. Slow and
+  gated — not a starting point for a solo build.

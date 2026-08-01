@@ -1,0 +1,1108 @@
+<title>Style Engine</title>
+
+<style>
+  /* ---- tokens -------------------------------------------------------- */
+  :root {
+    --ground: #f7f8fa;
+    --surface: #ffffff;
+    --surface-2: #eff1f5;
+    --ink: #14181f;
+    --ink-2: #414a58;
+    --ink-3: #6b7686;
+    --line: #dde1e8;
+    --accent: #2b4a9b;
+    --accent-soft: #e8ecf7;
+    --amber: #b8801f;
+    --amber-soft: #f7efdd;
+    --good: #2e7d5b;
+    --good-soft: #e2f0ea;
+    --data: #2b4a9b;
+    --data-soft: #c9d4ec;
+    --shadow: 0 1px 2px rgba(20, 24, 31, .06), 0 4px 16px rgba(20, 24, 31, .04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0e1116;
+      --surface: #161a21;
+      --surface-2: #1e232c;
+      --ink: #e9ecf1;
+      --ink-2: #aab3c0;
+      --ink-3: #7c8695;
+      --line: #2a3038;
+      --accent: #7b9be8;
+      --accent-soft: #1c2437;
+      --amber: #d9a441;
+      --amber-soft: #2a2416;
+      --good: #4fa37a;
+      --good-soft: #14261f;
+      --data: #6e8fe0;
+      --data-soft: #2b3550;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .25);
+    }
+  }
+
+  /* Viewer's explicit toggle wins over the OS preference, both directions. */
+  :root[data-theme="dark"] {
+    --ground: #0e1116;
+    --surface: #161a21;
+    --surface-2: #1e232c;
+    --ink: #e9ecf1;
+    --ink-2: #aab3c0;
+    --ink-3: #7c8695;
+    --line: #2a3038;
+    --accent: #7b9be8;
+    --accent-soft: #1c2437;
+    --amber: #d9a441;
+    --amber-soft: #2a2416;
+    --good: #4fa37a;
+    --good-soft: #14261f;
+    --data: #6e8fe0;
+    --data-soft: #2b3550;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .25);
+  }
+
+  :root[data-theme="light"] {
+    --ground: #f7f8fa;
+    --surface: #ffffff;
+    --surface-2: #eff1f5;
+    --ink: #14181f;
+    --ink-2: #414a58;
+    --ink-3: #6b7686;
+    --line: #dde1e8;
+    --accent: #2b4a9b;
+    --accent-soft: #e8ecf7;
+    --amber: #b8801f;
+    --amber-soft: #f7efdd;
+    --good: #2e7d5b;
+    --good-soft: #e2f0ea;
+    --data: #2b4a9b;
+    --data-soft: #c9d4ec;
+    --shadow: 0 1px 2px rgba(20, 24, 31, .06), 0 4px 16px rgba(20, 24, 31, .04);
+  }
+
+  /* ---- base ---------------------------------------------------------- */
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .num {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  /* ---- shell --------------------------------------------------------- */
+  .shell {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    min-height: 100vh;
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+
+  .rail {
+    border-right: 1px solid var(--line);
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .brand h1 {
+    font-size: 19px;
+    letter-spacing: -.01em;
+  }
+
+  .brand span {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: var(--ink-3);
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .nav button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    transition: background .12s ease, color .12s ease;
+  }
+
+  .nav button:hover { background: var(--surface-2); color: var(--ink); }
+
+  .nav button[aria-current="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .nav .tally {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .rail-note {
+    margin-top: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+
+  .main { padding: 28px 32px 64px; min-width: 0; }
+
+  .panel { display: none; flex-direction: column; gap: 24px; }
+  .panel[data-active="true"] { display: flex; }
+
+  /* ---- panel header -------------------------------------------------- */
+  .head { display: flex; flex-direction: column; gap: 5px; }
+  .head h2 { font-size: 26px; letter-spacing: -.015em; }
+  .head p { margin: 0; color: var(--ink-2); font-size: 14px; }
+
+  .provenance {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-3);
+  }
+
+  .provenance b { color: var(--ink-2); font-weight: 600; }
+
+  /* ---- cards --------------------------------------------------------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .card > h3 {
+    font-size: 15px;
+    margin-bottom: 3px;
+  }
+
+  .card > .sub {
+    font-size: 13px;
+    color: var(--ink-3);
+    margin: 0 0 18px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  /* ---- stat tiles ---------------------------------------------------- */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+    gap: 12px;
+  }
+
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 15px 17px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .tile .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--ink-3);
+  }
+
+  .tile .value {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 27px;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+  }
+
+  .tile .unit { font-size: 13px; color: var(--ink-3); }
+
+  /* ---- histogram ----------------------------------------------------- */
+  .hist {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 168px;
+    padding-top: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hist .col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 5px;
+    height: 100%;
+    position: relative;
+  }
+
+  .hist .bar {
+    width: 100%;
+    background: var(--data);
+    border-radius: 4px 4px 0 0;
+    transition: background .12s ease;
+  }
+
+  .hist .col:hover .bar { background: var(--accent); filter: brightness(1.15); }
+
+  .hist .n {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .hist-axis {
+    display: flex;
+    gap: 2px;
+    margin-top: 7px;
+  }
+
+  .hist-axis span {
+    flex: 1;
+    text-align: center;
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .axis-title {
+    font-size: 12px;
+    color: var(--ink-3);
+    text-align: center;
+    margin-top: 9px;
+  }
+
+  /* ---- horizontal bars ----------------------------------------------- */
+  .rows { display: flex; flex-direction: column; gap: 9px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr) 46px;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .row .key { font-size: 13px; color: var(--ink-2); }
+
+  .row .track {
+    background: var(--surface-2);
+    border-radius: 4px;
+    height: 15px;
+    overflow: hidden;
+  }
+
+  .row .fill {
+    height: 100%;
+    background: var(--data);
+    border-radius: 4px;
+    transition: filter .12s ease;
+  }
+
+  .row:hover .fill { filter: brightness(1.15); }
+
+  .row .val {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--ink-3);
+    text-align: right;
+  }
+
+  /* ---- readouts ------------------------------------------------------ */
+  .readout {
+    background: var(--accent-soft);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 6px 6px 0;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    margin-top: 16px;
+  }
+
+  .readout strong { color: var(--ink); font-weight: 600; }
+
+  /* ---- phrase chips -------------------------------------------------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    background: var(--surface-2);
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .chip .count {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  /* ---- error lists --------------------------------------------------- */
+  .errlist { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+
+  .errlist li {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 13px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .errlist li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .errlist .arrow { color: var(--ink-3); }
+  .errlist .fix { color: var(--good); }
+  .errlist .bad { color: var(--amber); }
+
+  /* ---- status chips -------------------------------------------------- */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+
+  .status.ready { background: var(--good-soft); color: var(--good); }
+  .status.attention { background: var(--amber-soft); color: var(--amber); }
+  .status.pending { background: var(--surface-2); color: var(--ink-3); }
+
+  /* ---- queue --------------------------------------------------------- */
+  .queue { display: flex; flex-direction: column; }
+
+  .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 16px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .item:last-child { border-bottom: 0; }
+  .item .course {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--ink-3);
+    margin-bottom: 2px;
+  }
+  .item .title { font-size: 14.5px; font-weight: 500; }
+  .item .due {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  /* ---- test prep ----------------------------------------------------- */
+  .prep-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .summary { display: flex; flex-direction: column; gap: 16px; }
+
+  .summary section h4 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--ink-3);
+    margin: 0 0 7px;
+    font-weight: 600;
+  }
+
+  .summary ul { margin: 0; padding-left: 19px; display: flex; flex-direction: column; gap: 5px; }
+  .summary li { font-size: 14px; }
+  .summary code {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 12.5px;
+    background: var(--surface-2);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  details.q {
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 11px 14px;
+    background: var(--surface);
+  }
+
+  details.q + details.q { margin-top: 8px; }
+  details.q summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+  details.q summary::marker { color: var(--ink-3); }
+  details.q .answer {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+
+  /* ---- draft feedback ------------------------------------------------ */
+  .draft {
+    font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    line-height: 1.75;
+    max-width: 62ch;
+  }
+
+  .draft .s { border-bottom: 2px solid transparent; padding-bottom: 1px; }
+  .draft .s.long { border-bottom-color: var(--amber); }
+
+  .flags { display: flex; flex-direction: column; gap: 11px; }
+
+  .flag {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 11px;
+    align-items: start;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .flag .sigma {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--amber-soft);
+    color: var(--amber);
+    white-space: nowrap;
+  }
+
+  .flag .sigma.ok { background: var(--good-soft); color: var(--good); }
+  .flag b { font-weight: 600; }
+
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .compare div { display: flex; flex-direction: column; gap: 1px; }
+  .compare .label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); }
+  .compare .pair {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+  }
+  .compare .pair .vs { color: var(--ink-3); font-size: 13px; }
+
+  .footnote {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    line-height: 1.55;
+  }
+
+  /* ---- responsive ---------------------------------------------------- */
+  @media (max-width: 780px) {
+    .shell { grid-template-columns: 1fr; }
+    .rail {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 16px 18px;
+    }
+    .nav { flex-direction: row; flex-wrap: wrap; }
+    .nav .tally { display: none; }
+    .rail-note { display: none; }
+    .main { padding: 20px 18px 48px; }
+    .row { grid-template-columns: 72px minmax(0, 1fr) 42px; }
+  }
+</style>
+
+<div class="shell">
+  <nav class="rail">
+    <div class="brand">
+      <h1>Style Engine</h1>
+      <span>Lucas Brochu</span>
+    </div>
+
+    <div class="nav" role="tablist">
+      <button role="tab" data-panel="mirror" aria-current="true">
+        Style Mirror <span class="tally">35</span>
+      </button>
+      <button role="tab" data-panel="queue">
+        Assignments <span class="tally">5</span>
+      </button>
+      <button role="tab" data-panel="prep">
+        Test Prep <span class="tally">2</span>
+      </button>
+      <button role="tab" data-panel="feedback">
+        Draft Feedback <span class="tally">1</span>
+      </button>
+    </div>
+
+    <p class="rail-note">
+      Reads your own submitted work and reports what it finds. Generates
+      nothing on your behalf and submits nothing anywhere.
+    </p>
+  </nav>
+
+  <main class="main">
+
+    <!-- ============ STYLE MIRROR ============ -->
+    <section class="panel" data-panel="mirror" data-active="true">
+      <div class="head">
+        <h2>Style Mirror</h2>
+        <p>35 documents &middot; 5,559 words of your own writing &middot; 487 sentences</p>
+        <span class="provenance"><b>Measured</b> &mdash; from your Drive export, 29 Jul 2026</span>
+      </div>
+
+      <div class="tiles">
+        <div class="tile">
+          <span class="label">Avg sentence</span>
+          <span class="value">11.4</span>
+          <span class="unit">words &middot; median 10</span>
+        </div>
+        <div class="tile">
+          <span class="label">Burstiness</span>
+          <span class="value">0.62</span>
+          <span class="unit">length variation</span>
+        </div>
+        <div class="tile">
+          <span class="label">Lexical range</span>
+          <span class="value">77</span>
+          <span class="unit">MTLD</span>
+        </div>
+        <div class="tile">
+          <span class="label">Verdict first</span>
+          <span class="value">24<span class="unit">%</span></span>
+          <span class="unit">of answers</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>How long your sentences run</h3>
+        <p class="sub">487 sentences, grouped by word count</p>
+
+        <div class="hist">
+          <div class="col" title="119 sentences of 1-5 words">
+            <span class="n">119</span><div class="bar" style="height: 83.8%"></div>
+          </div>
+          <div class="col" title="142 sentences of 6-10 words">
+            <span class="n">142</span><div class="bar" style="height: 100%"></div>
+          </div>
+          <div class="col" title="115 sentences of 11-15 words">
+            <span class="n">115</span><div class="bar" style="height: 81.0%"></div>
+          </div>
+          <div class="col" title="56 sentences of 16-20 words">
+            <span class="n">56</span><div class="bar" style="height: 39.4%"></div>
+          </div>
+          <div class="col" title="24 sentences of 21-25 words">
+            <span class="n">24</span><div class="bar" style="height: 16.9%"></div>
+          </div>
+          <div class="col" title="11 sentences of 26-30 words">
+            <span class="n">11</span><div class="bar" style="height: 7.7%"></div>
+          </div>
+          <div class="col" title="20 sentences of 31 or more words">
+            <span class="n">20</span><div class="bar" style="height: 14.1%"></div>
+          </div>
+        </div>
+        <div class="hist-axis">
+          <span>1&ndash;5</span><span>6&ndash;10</span><span>11&ndash;15</span>
+          <span>16&ndash;20</span><span>21&ndash;25</span><span>26&ndash;30</span><span>31+</span>
+        </div>
+        <p class="axis-title">words per sentence</p>
+
+        <p class="readout">
+          Typical prose runs 15&ndash;20 words a sentence. You sit at
+          <strong>11.4</strong>, and more than half your sentences are under ten
+          words &mdash; that reads as direct. The long tail matters too: twenty
+          sentences past 31 words, up to a 52-word maximum. That swing between
+          short and long is what stops writing sounding mechanical.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Punctuation fingerprint</h3>
+          <p class="sub">marks per 1,000 words</p>
+          <div class="rows">
+            <div class="row"><span class="key">period</span>
+              <div class="track"><div class="fill" style="width: 100%"></div></div>
+              <span class="val">66.9</span></div>
+            <div class="row"><span class="key">comma</span>
+              <div class="track"><div class="fill" style="width: 70.3%"></div></div>
+              <span class="val">47.0</span></div>
+            <div class="row"><span class="key">colon</span>
+              <div class="track"><div class="fill" style="width: 14.1%"></div></div>
+              <span class="val">9.4</span></div>
+            <div class="row"><span class="key">apostrophe</span>
+              <div class="track"><div class="fill" style="width: 6.4%"></div></div>
+              <span class="val">4.3</span></div>
+            <div class="row"><span class="key">question</span>
+              <div class="track"><div class="fill" style="width: 3.4%"></div></div>
+              <span class="val">2.3</span></div>
+            <div class="row"><span class="key">semicolon</span>
+              <div class="track"><div class="fill" style="width: 2.1%"></div></div>
+              <span class="val">1.4</span></div>
+          </div>
+          <p class="readout">
+            You essentially never reach for a semicolon &mdash; under three
+            across the whole corpus. Not a fault, just a fact about you.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>How you open an answer</h3>
+          <p class="sub">first word, counted only where you answer a question directly</p>
+          <div class="rows">
+            <div class="row"><span class="key">yes</span>
+              <div class="track"><div class="fill" style="width: 100%"></div></div>
+              <span class="val">9</span></div>
+            <div class="row"><span class="key">it</span>
+              <div class="track"><div class="fill" style="width: 88.9%"></div></div>
+              <span class="val">8</span></div>
+            <div class="row"><span class="key">i</span>
+              <div class="track"><div class="fill" style="width: 88.9%"></div></div>
+              <span class="val">8</span></div>
+            <div class="row"><span class="key">the</span>
+              <div class="track"><div class="fill" style="width: 77.8%"></div></div>
+              <span class="val">7</span></div>
+            <div class="row"><span class="key">because</span>
+              <div class="track"><div class="fill" style="width: 66.7%"></div></div>
+              <span class="val">6</span></div>
+            <div class="row"><span class="key">based</span>
+              <div class="track"><div class="fill" style="width: 55.6%"></div></div>
+              <span class="val">5</span></div>
+          </div>
+          <p class="readout">
+            <strong>24%</strong> of your answers commit to a position in the
+            first few words &mdash; <em>yes</em>, <em>because</em>, <em>it
+            depends</em> &mdash; then justify it. Most students spend a sentence
+            warming up before they say anything.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Phrases you reach for</h3>
+        <p class="sub">counted by how many separate documents each appears in, not raw frequency</p>
+        <div class="chips">
+          <span class="chip">should be <span class="count">6 docs</span></span>
+          <span class="chip">westward expansion <span class="count">4</span></span>
+          <span class="chip">because it <span class="count">4</span></span>
+          <span class="chip">based on <span class="count">4</span></span>
+          <span class="chip">as well <span class="count">4</span></span>
+          <span class="chip">i think <span class="count">4</span></span>
+          <span class="chip">can be <span class="count">4</span></span>
+          <span class="chip">i do <span class="count">4</span></span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Transcription slips</h3>
+          <p class="sub">your hands outrunning you &mdash; not vocabulary</p>
+          <ul class="errlist">
+            <li><span class="bad">poisonous,s</span></li>
+            <li><span class="bad">legal,l</span></li>
+            <li><span class="bad">war,r</span></li>
+            <li><span class="bad">Ii</span> <span class="arrow">&middot;</span> <span class="bad">Ll</span>
+              <span class="arrow">case stutters</span></li>
+            <li><span class="num">16</span> <span class="arrow">sentences starting lowercase</span></li>
+          </ul>
+          <p class="readout">
+            Every one of these is a keystroke problem. You typed the right
+            letter twice, or forgot to shift &mdash; nothing here is a word you
+            didn't know.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Misspellings</h3>
+          <p class="sub">matched against a 40,000-word dictionary</p>
+          <ul class="errlist">
+            <li><span class="bad">sytoms</span> <span class="arrow">&rarr;</span> <span class="fix">symptoms</span></li>
+            <li><span class="bad">intrllrctual</span> <span class="arrow">&rarr;</span> <span class="fix">intellectual</span></li>
+            <li><span class="bad">limt</span> <span class="arrow">&rarr;</span> <span class="fix">limit</span></li>
+            <li><span class="bad">coing</span> <span class="arrow">&rarr;</span> <span class="fix">coping</span></li>
+            <li><span class="bad">soiler</span> <span class="arrow">&rarr;</span> <span class="fix">spoiler</span></li>
+          </ul>
+          <p class="readout">
+            <strong>intrllrctual</strong> is a finger-position slip, not a
+            vocabulary gap &mdash; every wrong letter sits next to the right one
+            on the keyboard. A spellchecker flags this identically to a word you
+            genuinely don't know, and tells you nothing.
+          </p>
+        </div>
+      </div>
+
+      <p class="footnote">
+        Teacher prompts, group work and personal reflections are excluded from
+        the corpus. Segmentation is heuristic and roughly 5&ndash;10% of prompt
+        text still survives &mdash; visible in phrases like <em>&ldquo;based
+        on&rdquo;</em>. Ten further unrecognised words (<span class="num">aclolol</span>,
+        <span class="num">lofexidine</span>, <span class="num">labquest</span>&hellip;)
+        were left unclassified rather than guessed at, since they mix real
+        technical vocabulary with typos too mangled to match.
+      </p>
+    </section>
+
+    <!-- ============ ASSIGNMENTS ============ -->
+    <section class="panel" data-panel="queue">
+      <div class="head">
+        <h2>Assignments</h2>
+        <p>What's coming up, and what the app has prepared to help you with it</p>
+        <span class="provenance"><b>Sample</b> &mdash; illustrating the interface, not live Classroom data</span>
+      </div>
+
+      <div class="card">
+        <div class="queue">
+          <div class="item">
+            <div>
+              <div class="course">Honors Biology</div>
+              <div class="title">Unit 6 Part 2 &mdash; Protein Synthesis Test</div>
+            </div>
+            <span class="status ready">Test prep ready</span>
+            <span class="due">Fri 31 Jul</span>
+          </div>
+
+          <div class="item">
+            <div>
+              <div class="course">9th Grade Health</div>
+              <div class="title">Substance Abuse in Media &mdash; written reflection</div>
+            </div>
+            <span class="status attention">Draft feedback ready</span>
+            <span class="due">Mon 3 Aug</span>
+          </div>
+
+          <div class="item">
+            <div>
+              <div class="course">U.S. History I Honors</div>
+              <div class="title">Unit 3 &mdash; Westward Expansion essay</div>
+            </div>
+            <span class="status ready">Materials gathered</span>
+            <span class="due">Wed 5 Aug</span>
+          </div>
+
+          <div class="item">
+            <div>
+              <div class="course">Honors Geometry</div>
+              <div class="title">Final Review &mdash; Circles</div>
+            </div>
+            <span class="status ready">Test prep ready</span>
+            <span class="due">Thu 6 Aug</span>
+          </div>
+
+          <div class="item">
+            <div>
+              <div class="course">English</div>
+              <div class="title">Summer Reading &mdash; response paper</div>
+            </div>
+            <span class="status pending">Nothing posted yet</span>
+            <span class="due">&mdash;</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="footnote">
+        There is no submit action anywhere in this app. Each assignment gets
+        materials, an outline, a worked example on a comparable prompt, or
+        feedback on a draft you wrote. The writing stays yours.
+      </p>
+    </section>
+
+    <!-- ============ TEST PREP ============ -->
+    <section class="panel" data-panel="prep">
+      <div class="head">
+        <h2>Test Prep</h2>
+        <p>Built from the unit's posted materials</p>
+        <span class="provenance"><b>Sample</b> &mdash; structure shown against a real study-guide title from your Drive</span>
+      </div>
+
+      <div class="card">
+        <div class="prep-head">
+          <div>
+            <h3>Honors Biology &mdash; Unit 6 Part 1: DNA</h3>
+            <p class="sub" style="margin-bottom:0">
+              Synthesised from 4 posted documents &middot; format: multiple choice and diagrams
+            </p>
+          </div>
+          <span class="status ready">Ready</span>
+        </div>
+
+        <div class="summary">
+          <section>
+            <h4>Structure</h4>
+            <ul>
+              <li>DNA is a double helix &mdash; two antiparallel strands running 5&prime;&rarr;3&prime; and 3&prime;&rarr;5&prime;</li>
+              <li>Backbone is alternating <b>deoxyribose sugar</b> and <b>phosphate</b>; bases point inward</li>
+              <li>Base pairing: <code>A&ndash;T</code> (two hydrogen bonds), <code>C&ndash;G</code> (three)</li>
+              <li>Three bonds beat two &mdash; that's why C&ndash;G rich regions need more heat to separate</li>
+            </ul>
+          </section>
+
+          <section>
+            <h4>Replication, in order</h4>
+            <ul>
+              <li><b>Helicase</b> unzips the double helix at the origin</li>
+              <li><b>Primase</b> lays down an RNA primer</li>
+              <li><b>DNA polymerase III</b> extends 5&prime;&rarr;3&prime; only &mdash; this is why one strand is continuous and the other isn't</li>
+              <li><b>Leading strand</b> continuous; <b>lagging strand</b> in Okazaki fragments</li>
+              <li><b>Ligase</b> seals the fragments</li>
+            </ul>
+          </section>
+
+          <section>
+            <h4>Where marks get lost</h4>
+            <ul>
+              <li>Replication is <b>semi-conservative</b> &mdash; each new molecule keeps one original strand</li>
+              <li>Polymerase can't start from nothing, hence the primer &mdash; a common test question</li>
+              <li>Don't mix up <b>nucleotide</b> (sugar + phosphate + base) with <b>nucleoside</b> (no phosphate)</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Recall practice</h3>
+        <p class="sub">
+          Re-reading a summary feels productive and isn't. Answer first, then check.
+        </p>
+
+        <details class="q">
+          <summary>Why can the lagging strand only be built in fragments?</summary>
+          <div class="answer">
+            DNA polymerase can only add nucleotides in the 5&prime;&rarr;3&prime;
+            direction. Because the two strands run antiparallel, the lagging
+            strand's template runs the wrong way, so synthesis has to restart
+            repeatedly as the fork opens &mdash; producing Okazaki fragments.
+          </div>
+        </details>
+
+        <details class="q">
+          <summary>A DNA sample needs unusually high heat to denature. What does that tell you?</summary>
+          <div class="answer">
+            It's C&ndash;G rich. C&ndash;G pairs are held by three hydrogen
+            bonds against A&ndash;T's two, so more energy is needed to separate
+            the strands.
+          </div>
+        </details>
+
+        <details class="q">
+          <summary>What does &ldquo;semi-conservative&rdquo; actually mean?</summary>
+          <div class="answer">
+            Each daughter molecule contains one strand from the original DNA and
+            one newly built strand &mdash; not two new strands, and not one
+            wholly old molecule plus one wholly new one.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ DRAFT FEEDBACK ============ -->
+    <section class="panel" data-panel="feedback">
+      <div class="head">
+        <h2>Draft Feedback</h2>
+        <p>Your paragraph, measured against your own profile</p>
+        <span class="provenance"><b>Measured</b> &mdash; your Wallflower reflection, scored against your 35-document profile</span>
+      </div>
+
+      <div class="card">
+        <h3>Perks of Being a Wallflower &mdash; reflection</h3>
+        <p class="sub">amber underline marks a sentence well outside your normal range</p>
+
+        <p class="draft">
+          <span class="s long">Charlie starts out as kind of an outsider, but then he actually finds
+          some really good friends, which shows he can connect with people even
+          when it's hard.</span>
+          <span class="s">When things got tough, he mostly just tried to ignore
+          them or make them stop.</span>
+          <span class="s long">Writing to his friend about his life was super important for him,
+          like a way to get his feelings out.</span>
+          <span class="s long">We also learn he has PTSD, and that explains a lot about why he acts
+          the way he does and makes his journey to find friends even more
+          impressive.</span>
+        </p>
+
+        <div class="compare">
+          <div>
+            <span class="label">Avg sentence</span>
+            <span class="pair">23.0 <span class="vs">vs 11.4</span></span>
+          </div>
+          <div>
+            <span class="label">Shortest here</span>
+            <span class="pair">15 <span class="vs">vs median 10</span></span>
+          </div>
+          <div>
+            <span class="label">Sentences</span>
+            <span class="pair">4</span>
+          </div>
+          <div>
+            <span class="label">Verdict opening</span>
+            <span class="pair">no</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>What drifts</h3>
+        <p class="sub">measured against your own patterns, not a general standard</p>
+
+        <div class="flags">
+          <div class="flag">
+            <span class="sigma">+1.4&sigma;</span>
+            <div>
+              <b>Every sentence is long for you.</b> This paragraph averages 23
+              words against your usual 11.4, and the shortest sentence here is
+              15 &mdash; longer than your median. You normally break up long
+              sentences with short ones; here you never do.
+            </div>
+          </div>
+
+          <div class="flag">
+            <span class="sigma">habit</span>
+            <div>
+              <b>You didn't open with a verdict.</b> You commit up front in 24%
+              of your answers &mdash; this one opens with description instead.
+              &ldquo;Charlie's isolation is the point of the film&rdquo; would
+              sound more like you and give the paragraph a thesis.
+            </div>
+          </div>
+
+          <div class="flag">
+            <span class="sigma">habit</span>
+            <div>
+              <b>Casual intensifiers.</b> <em>kind of</em>, <em>really
+              good</em>, <em>super important</em>. These appear across your
+              corpus, so they're genuinely your voice &mdash; but they're
+              carrying analytical weight here that more specific words would
+              carry better.
+            </div>
+          </div>
+
+          <div class="flag">
+            <span class="sigma ok">in range</span>
+            <div>
+              <b>Evidence habit intact.</b> You name the PTSD detail and tie it
+              to his behaviour rather than asserting it. That's the move that
+              shows up across your whole corpus, and it's the strongest thing
+              in this paragraph.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="footnote">
+        Nothing here rewrites your paragraph. Drift is reported against your own
+        measured baseline, so &ldquo;unusual&rdquo; means unusual for you &mdash;
+        which is sometimes exactly what you intended.
+      </p>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  const buttons = document.querySelectorAll(".nav button");
+  const panels = document.querySelectorAll(".panel");
+
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = button.dataset.panel;
+      buttons.forEach((b) => b.setAttribute("aria-current", String(b === button)));
+      panels.forEach((p) => p.setAttribute("data-active", String(p.dataset.panel === target)));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+</script>
