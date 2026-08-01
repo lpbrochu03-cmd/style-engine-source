@@ -47,10 +47,66 @@ INTEGRATION_IDENTIFIER = "style-engine-pro-wnqhtkvz"
 # so treating it as entitled would hand out free months to failed cards.
 ENTITLED = {"active", "trialing"}
 
-PLANS = {
-    "monthly": {"env": "STRIPE_PRICE_PRO_MONTHLY", "label": "Pro, monthly"},
-    "yearly": {"env": "STRIPE_PRICE_PRO_YEARLY", "label": "Pro, yearly"},
+# Two paid tiers, ranked. `rank` is the whole access model: a feature names the
+# rank it needs, and any tier at or above it opens. Adding a tier later means
+# adding a row here, not touching a single gate.
+TIERS = {
+    "feedback": {
+        "rank": 1,
+        "label": "Feedback",
+        "tagline": "Marks the draft you wrote.",
+        "includes": ["Draft Feedback"],
+    },
+    "pro": {
+        "rank": 2,
+        "label": "Pro",
+        "tagline": "Everything, including drafting in your voice.",
+        "includes": ["Draft Feedback", "Compose", "Model-read profile"],
+    },
 }
+
+# What each paid feature costs you to serve is why it sits where it does:
+# Feedback is one call per draft, Compose is up to two, and a model-read profile
+# is one call per document in an upload.
+FEATURE_TIER = {
+    "Draft Feedback": "feedback",
+    "Compose": "pro",
+    "Model-read profile": "pro",
+}
+
+PLANS = {
+    "feedback_monthly": {"env": "STRIPE_PRICE_FEEDBACK_MONTHLY", "tier": "feedback",
+                         "interval": "month", "label": "Feedback, monthly"},
+    "feedback_yearly": {"env": "STRIPE_PRICE_FEEDBACK_YEARLY", "tier": "feedback",
+                        "interval": "year", "label": "Feedback, yearly"},
+    "pro_monthly": {"env": "STRIPE_PRICE_PRO_MONTHLY", "tier": "pro",
+                    "interval": "month", "label": "Pro, monthly"},
+    "pro_yearly": {"env": "STRIPE_PRICE_PRO_YEARLY", "tier": "pro",
+                   "interval": "year", "label": "Pro, yearly"},
+}
+
+# Before tiers there was one product, and its plans were just "monthly" and
+# "yearly". A browser tab left open across the change still sends those.
+PLAN_ALIASES = {"monthly": "pro_monthly", "yearly": "pro_yearly"}
+
+
+def resolve_plan(plan: str) -> str:
+    return PLAN_ALIASES.get(plan, plan)
+
+
+def tier_of_plan(plan: str | None) -> str | None:
+    entry = PLANS.get(resolve_plan(plan or ""))
+    return entry["tier"] if entry else None
+
+
+def tier_allows(tier: str | None, feature: str) -> bool:
+    """Does this tier reach that feature? Unknown features are treated as
+    top-tier, so a typo locks a feature rather than giving it away."""
+    needed = FEATURE_TIER.get(feature)
+    if not needed:
+        needed = max(TIERS, key=lambda t: TIERS[t]["rank"])
+    have = TIERS.get(tier or "", {}).get("rank", 0)
+    return have >= TIERS[needed]["rank"]
 
 
 def api_key() -> str | None:
@@ -64,7 +120,7 @@ def webhook_secret() -> str | None:
 
 
 def price_id(plan: str) -> str | None:
-    entry = PLANS.get(plan)
+    entry = PLANS.get(resolve_plan(plan))
     return os.environ.get(entry["env"]) if entry else None
 
 
@@ -235,17 +291,22 @@ def mark_email_sent(key: str) -> None:
         )
 
 
+TOP_TIER = max(TIERS, key=lambda t: TIERS[t]["rank"])
+BOTTOM_TIER = min(TIERS, key=lambda t: TIERS[t]["rank"])
+
+
 def entitlement(key: str | None) -> dict:
     """What a license key is worth right now. The single question the API asks."""
     if not enabled():
         # Nothing is being sold, so nothing is withheld.
-        return {"active": True, "plan": "free-mode", "status": "billing-disabled", "renews_at": None}
+        return {"active": True, "tier": TOP_TIER, "plan": "free-mode",
+                "status": "billing-disabled", "renews_at": None}
     if not key:
-        return {"active": False, "plan": None, "status": "no-key", "renews_at": None}
+        return {"active": False, "tier": None, "plan": None, "status": "no-key", "renews_at": None}
 
     row = find_by_key(key.strip())
     if not row:
-        return {"active": False, "plan": None, "status": "unknown-key", "renews_at": None}
+        return {"active": False, "tier": None, "plan": None, "status": "unknown-key", "renews_at": None}
 
     active = row["status"] in ENTITLED
     # A subscription that lapsed without a webhook arriving (server offline
@@ -253,12 +314,70 @@ def entitlement(key: str | None) -> dict:
     if active and row["current_period_end"] and row["current_period_end"] < time.time() - 86400:
         active = False
 
+    # `checkout.session.completed` proves someone paid but doesn't say for what;
+    # the subscription event that names the price lands a second or two later.
+    # In that gap, grant the cheapest paid tier: a Pro buyer waits seconds for
+    # Compose, where guessing Pro would hand a Feedback buyer something they
+    # didn't buy every time the second event was slow.
+    tier = tier_of_plan(row["plan"])
+    if active and not tier:
+        tier = BOTTOM_TIER
+
     return {
         "active": active,
+        "tier": tier if active else None,
         "plan": row["plan"],
         "status": row["status"],
         "renews_at": row["current_period_end"],
     }
+
+
+def allows(key: str | None, feature: str) -> bool:
+    """Whether this key reaches this feature. The gate every endpoint calls."""
+    result = entitlement(key)
+    return bool(result["active"]) and tier_allows(result["tier"], feature)
+
+
+_CATALOG_TTL = 600
+_catalog_cache: dict = {"at": 0.0, "rows": None}
+
+
+def catalog() -> list[dict]:
+    """The sellable plans, with their real prices read from Stripe.
+
+    Prices live in Stripe, not in this code — changing one in the Dashboard
+    changes what the page says, with no deploy. Cached for ten minutes because
+    a pricing panel shouldn't cost four API calls every time someone opens the
+    app, and only cached when every price resolved, so a Stripe blip doesn't
+    freeze an incomplete catalog in place for ten minutes.
+    """
+    if not enabled():
+        return []
+    now = time.time()
+    if _catalog_cache["rows"] is not None and now - _catalog_cache["at"] < _CATALOG_TTL:
+        return _catalog_cache["rows"]
+
+    rows, complete = [], True
+    for name, meta in PLANS.items():
+        pid = price_id(name)
+        if not pid:
+            continue
+        row = {
+            "id": name, "tier": meta["tier"], "interval": meta["interval"],
+            "label": meta["label"], "amount": None, "currency": "usd",
+        }
+        try:
+            price = _plain(_stripe().Price.retrieve(pid))
+            row["amount"] = price.get("unit_amount")
+            row["currency"] = price.get("currency") or "usd"
+        except Exception as exc:  # SDK missing, key rejected, network down
+            print(f"[billing] couldn't read the price for {name}: {exc}")
+            complete = False
+        rows.append(row)
+
+    if complete:
+        _catalog_cache.update(at=now, rows=rows)
+    return rows
 
 
 # ------------------------------------------------------------------ Stripe

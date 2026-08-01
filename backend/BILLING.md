@@ -23,25 +23,52 @@ shouldn't paste card or bank numbers to me either.
 
 ## What's free and what's paid
 
-| | Free | Pro |
-|---|---|---|
-| Style Mirror | ✓ unlimited, runs in the browser | ✓ |
-| Profile from a `.docx` / `.zip` upload | ✓ pattern-rule segmentation | ✓ LLM segmentation |
-| Compose (drafting in your voice) | — | ✓ |
-| Draft Feedback (rubric scoring) | — | ✓ |
+Two paid tiers, plus a free tier that never expires.
+
+| | Free | Feedback — $4/mo, $32/yr | Pro — $8/mo, $64/yr |
+|---|---|---|---|
+| Style Mirror | ✓ unlimited, runs in the browser | ✓ | ✓ |
+| Profile from a `.docx` / `.zip` upload | ✓ pattern-rule segmentation | ✓ pattern rules | ✓ model-read |
+| Draft Feedback (rubric scoring) | — | ✓ | ✓ |
+| Compose (drafting in your voice) | — | — | ✓ |
 
 The split follows cost. The Mirror runs on the visitor's own machine and costs
 nothing to serve, so it stays free forever — it's also the thing people
-screenshot, which is what brings the next person. Everything gated is something
-that spends Claude API tokens on every use.
+screenshot, which is what brings the next person. Everything gated spends Claude
+tokens per use: Feedback is one call per draft, Compose is up to two, and a
+model-read profile is one call per document in an upload. That ordering is why
+the tiers sit where they do.
+
+### How tiers are enforced
+
+`billing.TIERS` ranks them and `billing.FEATURE_TIER` says which rank each
+feature needs. A gate is one line — `require_feature(key, "Compose")` — and
+adding a tier later means adding a row, not editing every endpoint. An unknown
+feature name resolves to the *highest* tier, so a typo locks a feature rather
+than giving it away.
+
+The 402 says which tier would cover the feature and which one the caller is
+already on, so the page can show "upgrade" to a Feedback subscriber and
+"subscribe" to a stranger, and point at the right column either way.
+
+One gap worth knowing: `checkout.session.completed` proves someone paid but
+doesn't say for what — the event naming the price arrives a second or two
+later. In that window a new subscriber gets the *cheapest* paid tier. A Pro
+buyer waits a moment for Compose, where guessing Pro would hand every Feedback
+buyer something they didn't pay for whenever the second event was slow.
 
 ## What's already done
 
 In the **sandbox** account (`acct_1T9RLpH1QcVGNNwl`, test mode only, no real
-money): the "Style Engine Pro" product exists with two prices — **$8/month** and
-**$64/year** — and their ids are in `backend/.env`, which is gitignored. Steps 2
-and 4 below are therefore done for testing. Everything else, and the whole of
-step 1, still has to happen on a real account that your parent owns.
+money): two products exist — "Style Engine Pro" at **$8/month** and **$64/year**,
+and "Style Engine Feedback" at **$4/month** and **$32/year**. Their price ids
+are in `backend/.env`, which is gitignored. Steps 2 and 4 below are therefore
+done for testing. Everything else, and the whole of step 1, still has to happen
+on a real account that your parent owns.
+
+Prices are read from Stripe at runtime and cached for ten minutes, so changing
+one in the Dashboard changes what the pricing panel says with no deploy. Nothing
+in the code or the page hardcodes a number.
 
 The webhook has been tested with locally signed events (`tests/test_billing_flow.py`)
 but **not** with events from Stripe itself, which needs the CLI in step 5.

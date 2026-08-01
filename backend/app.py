@@ -162,22 +162,37 @@ def enforce(endpoint: str, request: Request, license_key: str | None, client_id:
         )
 
 
-def require_pro(license_key: str | None, feature: str) -> None:
-    """Gate the endpoints that spend money per call.
+def require_feature(license_key: str | None, feature: str) -> None:
+    """Gate a paid feature at the tier it belongs to.
 
     Passes straight through when billing isn't configured, so a local install
     with no Stripe keys behaves exactly as it did before any of this existed.
+
+    The 402 names the tier that would open this feature, so the page can point
+    at the right column instead of showing an undifferentiated wall — and so
+    someone already paying for Feedback is told they need to move up, not told
+    they haven't paid.
     """
     result = billing.entitlement(license_key)
-    if result["active"]:
+    needed = billing.FEATURE_TIER.get(feature, billing.TOP_TIER)
+    if result["active"] and billing.tier_allows(result["tier"], feature):
         return
+
+    label = billing.TIERS[needed]["label"]
+    upgrade = bool(result["active"])
     raise HTTPException(
         402,
         {
-            "error": "pro_required",
+            "error": "upgrade_required" if upgrade else "subscription_required",
             "feature": feature,
+            "needs_tier": needed,
+            "have_tier": result["tier"],
             "status": result["status"],
-            "message": f"{feature} is part of Pro. The Mirror stays free.",
+            "message": (
+                f"{feature} is part of {label}. Your plan doesn't include it yet."
+                if upgrade
+                else f"{feature} is part of {label}. The Style Mirror stays free."
+            ),
         },
     )
 
@@ -222,7 +237,10 @@ async def profile(
         # and per-document fallback in between — segment_best owns all of that.
         # The owner=None retry covers an over-eager name detection filtering
         # everything.
-        pro = billing.entitlement(x_license_key)["active"]
+        # Profiling itself is free for everyone; the model-read split of prompts
+        # from answers is the part that costs a call per document, so that's
+        # what the tier buys. A free upload still gets the pattern rules.
+        pro = billing.allows(x_license_key, "Model-read profile")
         result = segment_best(paths, owner=owner, use_llm=pro)
         if not result.docs:
             owner = None
@@ -359,7 +377,7 @@ def compose_draft(
     x_client_id: str | None = Header(default=None),
 ):
     """Draft a message in the profile's voice. Needs a Claude API key."""
-    require_pro(x_license_key, "Compose")
+    require_feature(x_license_key, "Compose")
     # After the entitlement check, so a rate limit is something a paying user
     # hits and a stranger never reaches.
     enforce("compose", request, x_license_key, x_client_id)
@@ -466,7 +484,7 @@ def feedback(
     x_client_id: str | None = Header(default=None),
 ):
     """Score a draft against an A/B rubric — real analysis, not keyword guessing."""
-    require_pro(x_license_key, "Draft Feedback")
+    require_feature(x_license_key, "Draft Feedback")
     enforce("feedback", request, x_license_key, x_client_id)
     import json
 
@@ -517,15 +535,21 @@ def health():
 
 @app.get("/billing/config")
 def billing_config():
-    """What the front end needs to decide whether to show any of this at all.
-    With no Stripe keys set, `enabled` is false and the UI stays as it was."""
+    """Everything the pricing panel needs, in one call.
+
+    The prices come from Stripe rather than from this code, so what the page
+    charges and what the Dashboard says can't drift apart. With no Stripe keys
+    set, `enabled` is false and the UI shows none of it.
+    """
     return {
         "enabled": billing.enabled(),
-        "plans": [
-            {"id": name, "label": meta["label"]}
-            for name, meta in billing.PLANS.items()
-            if billing.price_id(name)
+        "plans": billing.catalog(),
+        "tiers": [
+            {"id": name, "label": meta["label"], "tagline": meta["tagline"],
+             "rank": meta["rank"], "includes": meta["includes"]}
+            for name, meta in sorted(billing.TIERS.items(), key=lambda kv: kv[1]["rank"])
         ],
+        "features": billing.FEATURE_TIER,
     }
 
 

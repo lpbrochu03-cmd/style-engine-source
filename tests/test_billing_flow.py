@@ -75,21 +75,32 @@ def signed_post(event: dict, secret: str = None):
 print("\nconfiguration")
 r = client.get("/billing/config").json()
 check("billing reports itself on", r["enabled"] is True, r)
-check("both plans are sellable", sorted(p["id"] for p in r["plans"]) == ["monthly", "yearly"], r)
+check("all four plans are sellable",
+      sorted(p["id"] for p in r["plans"]) ==
+      ["feedback_monthly", "feedback_yearly", "pro_monthly", "pro_yearly"], r)
+check("every plan carries a real price", all(p["amount"] for p in r["plans"]),
+      [(p["id"], p["amount"]) for p in r["plans"]])
+check("tiers come back ranked", [t["id"] for t in r["tiers"]] == ["feedback", "pro"], r["tiers"])
+check("features map to the tier that sells them", r["features"]["Compose"] == "pro"
+      and r["features"]["Draft Feedback"] == "feedback", r["features"])
 check("webhook secret is set", bool(SECRET), "set STRIPE_WEBHOOK_SECRET in backend/.env")
 
 print("\nprices, read back from Stripe")
 import stripe as stripe_sdk
 stripe_sdk.api_key = billing.api_key()
-for plan, expected in (("monthly", 800), ("yearly", 6400)):
+for plan, expected in (("pro_monthly", 800), ("pro_yearly", 6400),
+                       ("feedback_monthly", 400), ("feedback_yearly", 3200)):
     price = stripe_sdk.Price.retrieve(billing.price_id(plan))
     check(f"{plan} is ${expected / 100:.0f} {price.currency.upper()}, recurring",
           price.unit_amount == expected and price.recurring is not None, price.unit_amount)
     check(f"{plan} is test mode", price.livemode is False, price.livemode)
 
+# A tab left open from before tiers existed still asks for plan "monthly".
+check("the old plan name still resolves", billing.price_id("monthly") == billing.price_id("pro_monthly"))
+
 print("\ncheckout")
 r = client.post("/billing/checkout", headers={"X-Client-Id": "test-browser-0001"},
-                json={"plan": "monthly", "origin": "http://localhost:8000"})
+                json={"plan": "pro_monthly", "origin": "http://localhost:8000"})
 check("Stripe returns a hosted URL", r.status_code == 200 and "checkout.stripe.com" in r.json()["url"],
       r.text[:200])
 session_id = None
@@ -134,7 +145,8 @@ r = signed_post({
 })
 check("subscription event handled", r.status_code == 200 and r.json()["handled"], r.text[:200])
 r = client.get("/billing/status", headers={"X-License-Key": key}).json()
-check("the plan is now known", r["plan"] == "monthly", r)
+check("the plan is now known", r["plan"] == "pro_monthly", r)
+check("and it resolves to the Pro tier", r["tier"] == "pro", r)
 check("the renewal date is set", bool(r["renews_at"]), r)
 
 r = signed_post({"id": "evt_checkout_1", "type": "checkout.session.completed",
@@ -142,6 +154,40 @@ r = signed_post({"id": "evt_checkout_1", "type": "checkout.session.completed",
 check("a replayed event is a no-op", r.json().get("reason") == "duplicate", r.text[:200])
 check("no second license was minted",
       len([1 for _ in [billing.find_by_subscription("sub_test_1")]]) == 1)
+
+print("\ntiers: what the cheap plan does and doesn't buy")
+# A second subscriber, on Feedback rather than Pro.
+signed_post({
+    "id": "evt_checkout_2", "type": "checkout.session.completed",
+    "data": {"object": {"id": "cs_test_2", "subscription": "sub_test_2", "customer": "cus_test_2",
+                        "customer_details": {"email": "reader@example.com"}}},
+})
+signed_post({
+    "id": "evt_sub_2", "type": "customer.subscription.updated",
+    "data": {"object": {"id": "sub_test_2", "customer": "cus_test_2", "status": "active",
+                        "items": {"data": [{"price": {"id": billing.price_id("feedback_monthly")},
+                                            "current_period_end": int(time.time()) + 30 * 86400}]}}},
+})
+cheap = (billing.find_by_subscription("sub_test_2") or {}).get("key", "")
+r = client.get("/billing/status", headers={"X-License-Key": cheap}).json()
+check("the Feedback subscriber is active", r["active"] is True, r)
+check("on the feedback tier", r["tier"] == "feedback", r)
+
+r = client.post("/compose", headers={"X-License-Key": cheap}, json={"profile": {}, "intent": "x"})
+check("Feedback money does not buy Compose", r.status_code == 402, f"got {r.status_code}")
+detail = r.json().get("detail", {})
+check("and it's framed as an upgrade, not a paywall",
+      detail.get("error") == "upgrade_required", detail)
+check("naming the tier that would cover it", detail.get("needs_tier") == "pro", detail)
+check("and the tier they're already on", detail.get("have_tier") == "feedback", detail)
+
+r = client.post("/feedback", headers={"X-License-Key": cheap}, json={"text": "x"})
+check("but it does buy Draft Feedback", r.status_code != 402, f"got {r.status_code}")
+
+# The paid-for split of prompts from answers is Pro-only; a free upload still
+# gets the pattern rules rather than nothing.
+check("model-read profiling is Pro-only", billing.allows(cheap, "Model-read profile") is False)
+check("and Pro has it", billing.allows(key, "Model-read profile") is True)
 
 print("\nwhat the key unlocks")
 # No ANTHROPIC_API_KEY in this environment, so the honest answer past the

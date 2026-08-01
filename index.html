@@ -360,6 +360,104 @@
     .main { padding: 20px 18px 48px; }
     .worklists { grid-template-columns: 1fr; }
   }
+
+  /* ================= pricing =================
+     The only inverted surface in the app. Everything else is a cream card on a
+     sage ground; being asked to pay is a different kind of moment, so it gets a
+     different kind of object — a green slab with its own type scale, carrying
+     the same palette so it still belongs here.
+
+     The price is set in the mono numerals the Mirror uses for measurements,
+     because that is what this app does: it puts a number on something and
+     tells you what the number means. A price is just one more measurement. */
+  .pricing {
+    --pay-bg: #1b4230;
+    --pay-ink: #f0f4ea; --pay-ink-2: #a9c2b0;
+    --pay-line: rgba(240,244,234,.15); --pay-flag: #d8ab54;
+    position: relative; overflow: hidden;
+    background: var(--pay-bg); color: var(--pay-ink);
+    border-radius: 14px; padding: 24px 26px 20px; box-shadow: var(--shadow-lg);
+  }
+  /* On the dark theme the page is already near-black, so the slab reads by
+     being greener and a touch lighter, with an edge to hold its shape. */
+  :root[data-theme="dark"] .pricing { --pay-bg: #19402d; border: 1px solid rgba(116,196,145,.22); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .pricing { --pay-bg: #19402d; border: 1px solid rgba(116,196,145,.22); }
+  }
+  /* The ruler edge from the panel headers, carried onto the slab. */
+  .pricing::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
+    background: repeating-linear-gradient(to right, var(--pay-line) 0 1px, transparent 1px 11px);
+  }
+  .pay-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .pay-eyebrow { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--pay-ink-2); }
+  /* The one serif in the app, and only here. Every panel header is mono
+     because it labels an instrument; this line is the app talking to you
+     about money, so it's allowed to sound like a person. */
+  .pay-head h3 { margin: 6px 0 0; font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-size: 23px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; color: var(--pay-ink); }
+  .pay-head p { margin: 5px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--pay-ink-2); max-width: 48ch; }
+
+  .cadence { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--pay-line); border-radius: 999px; flex: none; }
+  .cadence button { border: 0; background: transparent; color: var(--pay-ink-2); cursor: pointer;
+    font: inherit; font-size: 12.5px; padding: 5px 13px; border-radius: 999px; transition: background .15s, color .15s; }
+  .cadence button[aria-pressed="true"] { background: rgba(240,244,234,.13); color: var(--pay-ink); }
+  .cadence button:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+
+  .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+  .plan { padding: 0 22px; }
+  .plan:first-child { padding-left: 0; }
+  .plan:last-child { padding-right: 0; }
+  .plan + .plan { border-left: 1px solid var(--pay-line); }
+  /* Fixed height so the flag chip on one column can't push its price a row
+     lower than the other. Comparing two prices means reading across. */
+  .plan-top { display: flex; align-items: center; gap: 9px; min-height: 22px; }
+  .plan-name { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--pay-ink-2); }
+  .flag { font-family: ui-monospace, monospace; font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--pay-flag); background: rgba(216,171,84,.15); border-radius: 999px; padding: 3px 8px; }
+  .price { display: flex; align-items: baseline; gap: 8px; margin-top: 10px;
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .price .amount { font-size: clamp(32px, 4.4vw, 44px); line-height: 1; letter-spacing: -.03em; }
+  .price .per { font-size: 12.5px; letter-spacing: .04em; color: var(--pay-ink-2); }
+  .saving { margin-top: 6px; font-size: 12px; color: var(--pay-flag); min-height: 1.2em; }
+  .plan-says { margin: 9px 0 0; font-size: 13px; line-height: 1.5; color: var(--pay-ink-2); }
+
+  .plan ul { list-style: none; margin: 15px 0 0; padding: 0; display: grid; gap: 7px; }
+  .plan li { display: flex; gap: 9px; align-items: baseline; font-size: 13.5px; }
+  .plan li .mark { font-family: ui-monospace, monospace; font-size: 12px; width: 10px; flex: none; color: var(--pay-flag); }
+  .plan li[data-in="no"] { color: var(--pay-ink-2); opacity: .58; }
+  .plan li[data-in="no"] .mark { color: var(--pay-ink-2); }
+
+  .pay-btn { width: 100%; margin-top: 17px; border: 0; border-radius: 9px; padding: 11px 14px;
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    background: rgba(240,244,234,.13); color: var(--pay-ink); transition: background .15s, filter .15s; }
+  .pay-btn:hover { background: rgba(240,244,234,.2); }
+  .plan[data-flag="true"] .pay-btn { background: var(--pay-flag); color: #1d1608; }
+  .plan[data-flag="true"] .pay-btn:hover { filter: brightness(1.07); background: var(--pay-flag); }
+  .pay-btn:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+
+  .pay-free { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--pay-line);
+    font-size: 13px; color: var(--pay-ink-2); }
+  .pay-free b { color: var(--pay-ink); font-weight: 600; }
+  .pay-foot { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; margin-top: 12px;
+    font-size: 12.5px; color: var(--pay-ink-2); }
+  .pay-foot input { flex: 0 1 260px; min-width: 0; background: rgba(0,0,0,.22); color: var(--pay-ink);
+    border: 1px solid var(--pay-line); border-radius: 8px; padding: 8px 10px;
+    font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .pay-foot input::placeholder { color: var(--pay-ink-2); opacity: .7; }
+  .pay-foot input:focus-visible, .pay-btn:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+  .pay-foot button { flex: none; background: transparent; color: var(--pay-ink); border: 1px solid var(--pay-line);
+    border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .pay-foot button:hover { background: rgba(240,244,234,.09); }
+  .pay-note { margin: 10px 0 0; font-size: 12.5px; color: var(--pay-ink-2); }
+
+  @media (max-width: 720px) {
+    .plans { grid-template-columns: 1fr; }
+    .plan { padding: 0; }
+    .plan + .plan { border-left: 0; border-top: 1px solid var(--pay-line); margin-top: 20px; padding-top: 20px; }
+  }
 </style>
 
 <!-- ============ INTAKE ============ -->
@@ -903,7 +1001,7 @@ async function checkDraft(text){
     clearTimeout(timer);
     // 402 is the server saying this one is paid — show the wall rather than
     // silently serving the weaker in-browser version as if it were the same.
-    if (res.status === 402) return renderUpgrade($("#fbResult"), "Draft Feedback");
+    if (res.status === 402) return renderUpgrade($("#fbResult"), "Draft Feedback", await upgradeDetail(res));
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!data.rubric) throw new Error("shape");
@@ -931,7 +1029,7 @@ function renderFeedbackLLM(data, text){
 /* ================= billing =================
    Entirely inert unless the server says billing is configured. The published
    demo and any local install without Stripe keys never see any of it. */
-const BILLING = { enabled:false, plans:[], active:false, status:"unknown" };
+const BILLING = { enabled:false, plans:[], tiers:[], features:{}, active:false, tier:null, status:"unknown" };
 const LICENSE_STORE = "style-engine-license";
 const CLIENT_STORE = "style-engine-client-id";
 
@@ -968,11 +1066,14 @@ async function refreshEntitlement(){
     const cfg = await (await fetch("/billing/config")).json();
     BILLING.enabled = !!cfg.enabled;
     BILLING.plans = cfg.plans || [];
+    BILLING.tiers = cfg.tiers || [];
+    BILLING.features = cfg.features || {};
   } catch(e){ BILLING.enabled = false; return; }   // no server: nothing to sell
   if (!BILLING.enabled) return;
   try {
     const st = await (await fetch("/billing/status", { headers: billedHeaders() })).json();
     BILLING.active = !!st.active;
+    BILLING.tier = st.tier || null;
     BILLING.status = st.status;
   } catch(e){ BILLING.active = false; }
   document.body.setAttribute("data-pro", String(BILLING.active));
@@ -1053,33 +1154,136 @@ async function openPortal(){
   }
 }
 
-// Shown when a paid endpoint answers 402. Names what's still free, so the wall
-// reads as a boundary rather than a shutdown.
-function renderUpgrade(host, feature){
-  const plans = BILLING.plans.length ? BILLING.plans
-    : [{id:"monthly", label:"Pro, monthly"}];
-  host.innerHTML = `
-    <div class="card">
-      <h3>${esc(feature)} is part of Pro</h3>
-      <p class="sub">The Mirror stays free &mdash; it runs in your browser and always will. Pro covers the parts that run on the engine: drafting in your voice, rubric feedback, and the cleaner profile read.</p>
-      <div class="btn-row" style="justify-content:flex-start; margin-top:14px;">
-        ${plans.map(p=>`<button class="btn primary" data-plan="${esc(p.id)}">${esc(p.label)}</button>`).join("")}
-      </div>
-      <p class="sub" style="margin-top:16px;">Already subscribed? Paste your license key:</p>
-      <div class="btn-row" style="justify-content:flex-start;">
-        <input id="licInput" class="input" placeholder="se_..." style="min-width:260px;" value="${esc(licenseKey())}">
-        <button class="btn" id="licSave">Use key</button>
-      </div>
-    </div>`;
-  host.querySelectorAll("[data-plan]").forEach(b =>
-    b.addEventListener("click", ()=> startCheckout(b.dataset.plan)));
-  $("#licSave").addEventListener("click", async ()=>{
-    setLicenseKey($("#licInput").value.trim());
-    await refreshEntitlement();
-    host.innerHTML = BILLING.active
-      ? `<div class="card"><p class="readout">Key accepted &mdash; ${esc(feature)} is unlocked. Try again.</p></div>`
-      : `<div class="card"><p class="readout">That key isn't active. Check it, or subscribe above.</p></div>`;
-  });
+// Shown when a paid endpoint answers 402. The body says which tier covers the
+// feature and which one you're on, so the panel can point at a column instead
+// of showing the same wall to a new visitor and to someone mid-upgrade.
+async function upgradeDetail(res){
+  try { return (await res.json()).detail || null; } catch(e){ return null; }
+}
+
+const money = (cents, currency) => {
+  if (cents == null) return null;
+  const whole = cents % 100 === 0;
+  try {
+    return new Intl.NumberFormat(undefined, { style:"currency", currency:(currency||"usd").toUpperCase(),
+      minimumFractionDigits: whole?0:2, maximumFractionDigits: whole?0:2 }).format(cents/100);
+  } catch(e){ return `$${(cents/100).toFixed(whole?0:2)}`; }
+};
+
+// "four months free" beats "33% off" — it's the same fact in a unit people
+// already think in, and this app's whole job is picking the honest unit.
+function savingLine(monthly, yearly){
+  if (!monthly || !yearly || monthly.amount == null || yearly.amount == null) return "";
+  const free = Math.round((monthly.amount * 12 - yearly.amount) / monthly.amount);
+  if (free < 1) return "";
+  return free === 12 ? "free for a year" : `${["", "one", "two", "three", "four", "five", "six"][free] || free} month${free>1?"s":""} free`;
+}
+
+function planFor(tier, interval){
+  return BILLING.plans.find(p => p.tier === tier && p.interval === interval) || null;
+}
+
+function renderUpgrade(host, feature, detail){
+  const tiers = BILLING.tiers.length ? BILLING.tiers : [{id:"pro", label:"Pro", tagline:"", includes:[feature]}];
+  const features = Object.keys(BILLING.features).length ? BILLING.features : {[feature]: "pro"};
+  const needs = (detail && detail.needs_tier) || features[feature] || tiers[tiers.length-1].id;
+  const have = detail && detail.have_tier;
+  let interval = "month";
+
+  // Every feature any tier sells, ranked, so both columns list the same rows
+  // and the difference between them is readable down a column.
+  const rank = Object.fromEntries(tiers.map(t => [t.id, t.rank || 0]));
+  const rows = Object.keys(features).sort((a, b) => rank[features[a]] - rank[features[b]]);
+
+  // The server's message is a sentence and a reassurance. Take the sentence —
+  // the reassurance is already the footer, and saying it twice sounds nervous.
+  const needsLabel = tiers.find(t => t.id === needs)?.label || "Pro";
+  const headline = String((detail && detail.message) || `${feature} is part of ${needsLabel}.`)
+    .split(/(?<=\.)\s+/)[0];
+
+  const draw = () => {
+    host.innerHTML = `
+      <section class="pricing" aria-label="Plans">
+        <div class="pay-head">
+          <div>
+            <div class="pay-eyebrow">${have ? "Upgrade" : "Unlock"} &mdash; ${esc(feature)}</div>
+            <h3>${esc(headline)}</h3>
+            <p>${have
+              ? `Your plan covers the rest. Switching takes effect straight away, and Stripe prorates what you've already paid.`
+              : `Cancel any time from inside the app &mdash; there's no email to write.`}</p>
+          </div>
+          <div class="cadence" role="group" aria-label="Billing period">
+            <button type="button" data-interval="month" aria-pressed="${interval==="month"}">Monthly</button>
+            <button type="button" data-interval="year" aria-pressed="${interval==="year"}">Yearly</button>
+          </div>
+        </div>
+
+        <div class="plans">
+          ${tiers.map(t => {
+            const plan = planFor(t.id, interval);
+            const price = plan ? money(plan.amount, plan.currency) : null;
+            const saving = interval === "year" ? savingLine(planFor(t.id, "month"), planFor(t.id, "year")) : "";
+            const current = have === t.id;
+            return `
+            <div class="plan" data-flag="${t.id === needs}">
+              <div class="plan-top">
+                <span class="plan-name">${esc(t.label)}</span>
+                ${t.id === needs ? `<span class="flag">Includes ${esc(feature)}</span>`
+                  : current ? `<span class="flag">Your plan</span>` : ``}
+              </div>
+              <div class="price">
+                <span class="amount">${price ? esc(price) : "&mdash;"}</span>
+                <span class="per">/ ${interval === "year" ? "year" : "month"}</span>
+              </div>
+              <div class="saving">${esc(saving)}</div>
+              <p class="plan-says">${esc(t.tagline || "")}</p>
+              <ul>
+                ${rows.map(f => {
+                  const included = rank[t.id] >= rank[features[f]];
+                  return `<li data-in="${included ? "yes" : "no"}"><span class="mark">${included ? "&check;" : "&mdash;"}</span><span>${esc(f)}</span></li>`;
+                }).join("")}
+              </ul>
+              ${!plan
+                ? `<button class="pay-btn" disabled>Not available</button>`
+                : current
+                // Never start a second checkout for the tier they already pay
+                // for — that's a duplicate subscription and a double charge.
+                // Stripe's portal is also where switching monthly to yearly
+                // belongs, since it handles the proration.
+                ? `<button class="pay-btn" data-portal="1">Manage plan</button>`
+                : `<button class="pay-btn" data-plan="${esc(plan.id)}">Choose ${esc(t.label)}</button>`}
+            </div>`;
+          }).join("")}
+        </div>
+
+        <p class="pay-free"><b>The Style Mirror stays free.</b> It runs in your browser, costs nothing to serve, and always will &mdash; paying is only for the parts that run on the engine.</p>
+        <div class="pay-foot">
+          <label for="licInput">Already subscribed?</label>
+          <input id="licInput" placeholder="se_..." value="${esc(licenseKey())}" autocomplete="off" spellcheck="false">
+          <button type="button" id="licSave">Use key</button>
+        </div>
+      </section>`;
+
+    host.querySelectorAll("[data-interval]").forEach(b => b.addEventListener("click", () => {
+      interval = b.dataset.interval;
+      draw();
+      host.querySelector(`[data-interval="${interval}"]`).focus();
+    }));
+    host.querySelectorAll("[data-plan]").forEach(b =>
+      b.addEventListener("click", () => startCheckout(b.dataset.plan)));
+    host.querySelectorAll("[data-portal]").forEach(b =>
+      b.addEventListener("click", openPortal));
+    $("#licSave").addEventListener("click", async () => {
+      setLicenseKey($("#licInput").value.trim());
+      await refreshEntitlement();
+      const foot = host.querySelector(".pay-foot");
+      if (!foot) return;
+      foot.innerHTML = BILLING.active
+        ? `<span>Key accepted &mdash; ${esc(feature)} is unlocked. Run it again.</span>`
+        : `<span>That key isn't active. Check it, or choose a plan above.</span>`;
+    });
+  };
+  draw();
 }
 
 /* ================= render ================= */
@@ -1318,7 +1522,7 @@ async function draftIt(){
       signal: ctrl.signal,
     });
     clearTimeout(timer);
-    if (res.status === 402) return renderUpgrade($("#cmOut"), "Compose");
+    if (res.status === 402) return renderUpgrade($("#cmOut"), "Compose", await upgradeDetail(res));
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!data.draft) throw new Error("empty");
