@@ -209,6 +209,25 @@
   .tile .value { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 27px; line-height: 1.1; letter-spacing: -.02em; }
   .tile .unit { font-size: 13px; color: var(--ink-3); }
 
+  /* writing over time — small multiples, one sparkline per metric */
+  .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .spark { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; }
+  .spark .label { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
+  .spark .now { display: flex; align-items: baseline; gap: 7px; }
+  .spark .now b { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 23px; font-weight: 400; line-height: 1.1; }
+  /* Direction is coloured, not judged: more or less than before is not better
+     or worse for any of these, so up and down share one neutral treatment. */
+  .spark .delta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .spark .delta.flat { opacity: .65; }
+  .spark svg { width: 100%; height: 40px; display: block; overflow: visible; }
+  .spark .line { fill: none; stroke: var(--data); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .dot { fill: var(--data); }
+  .spark .band { fill: var(--accent-soft); opacity: .55; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spark .line { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw .7s ease-out forwards; }
+  }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
   /* histogram */
   .hist { display: flex; align-items: flex-end; gap: 2px; height: 168px; padding-top: 20px; border-bottom: 1px solid var(--line); }
   .hist .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 100%; }
@@ -544,6 +563,10 @@
         <span class="provenance" id="mirrorProvenance"></span>
       </div>
       <div id="mirrorBody" style="display:flex; flex-direction:column; gap:24px;"></div>
+      <!-- Filled by loadTrend() only when the server holds two or more profiles
+           for this caller. Kept outside #mirrorBody because renderMirror()
+           replaces that wholesale on every profile switch. -->
+      <div id="mirrorTrend" style="margin-top:24px;" hidden></div>
       <p class="footnote" id="mirrorFootnote"></p>
     </section>
 
@@ -1327,6 +1350,81 @@ function savedWhen(iso){
   return then.toLocaleDateString(undefined, { day:"numeric", month:"short" });
 }
 
+/* ================= writing over time ================= */
+// GET /snapshots returns this caller's profiles oldest-first. Every metric here
+// is descriptive, not a score: a longer average sentence is not an improvement,
+// and neither is a shorter one. The panel reports movement and says nothing
+// about which direction is good, because it doesn't know.
+const TREND_METRICS = [
+  { key:"mean_sentence",      label:"Sentence length", dec:1, unit:"words" },
+  { key:"burstiness",         label:"Burstiness",      dec:2, unit:"variation" },
+  { key:"mtld",               label:"Lexical range",   dec:0, unit:"MTLD" },
+  { key:"verdict_first_rate", label:"Verdict first",   dec:0, unit:"% of answers" },
+];
+
+// A polyline across the value range, plus the flat-line case: when every
+// reading is identical the range is zero, and dividing by it would put the
+// path at NaN and draw nothing at all.
+function sparkPath(values, w, h){
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo;
+  const x = i => values.length === 1 ? w/2 : (i / (values.length - 1)) * w;
+  const y = v => span === 0 ? h/2 : h - ((v - lo) / span) * h;
+  return { d: values.map((v,i)=> `${i?"L":"M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" "),
+           lastX: x(values.length-1), lastY: y(values[values.length-1]) };
+}
+
+function renderTrend(rows){
+  const host = $("#mirrorTrend");
+  if (!host) return;
+  const W = 100, H = 40;
+
+  const cards = TREND_METRICS.map(m => {
+    // verdict_first_rate is null on profiles built before it existed, and on
+    // corpora with no answers to classify — skip a metric rather than plot gaps.
+    const pts = rows.map(r => r[m.key]).filter(v => typeof v === "number" && isFinite(v));
+    if (pts.length < 2) return "";
+    const { d, lastX, lastY } = sparkPath(pts, W, H);
+    const first = pts[0], now = pts[pts.length-1], diff = now - first;
+    const moved = Math.abs(diff) >= Math.pow(10, -m.dec) / 2;
+    const delta = moved
+      ? `${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(m.dec)} since ${savedWhen(rows[0].at)}`
+      : `unchanged since ${savedWhen(rows[0].at)}`;
+    return `
+      <div class="spark">
+        <span class="label">${m.label}</span>
+        <div class="now"><b>${now.toFixed(m.dec)}</b><span class="delta${moved?"":" flat"}">${esc(delta)}</span></div>
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+             aria-label="${esc(m.label)} across ${pts.length} profiles: ${pts.map(v=>v.toFixed(m.dec)).join(", ")} ${esc(m.unit)}">
+          <path class="line" d="${d}" style="--len:${(W*1.6).toFixed(0)}"/>
+          <circle class="dot" cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="2.2" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span class="label" style="text-transform:none; letter-spacing:0; font-size:11.5px;">${esc(m.unit)}</span>
+      </div>`;
+  }).filter(Boolean).join("");
+
+  if (!cards){ host.hidden = true; return; }
+  host.innerHTML = `
+    <div class="card">
+      <h3>Your writing over time</h3>
+      <p class="sub">${rows.length} profiles, ${esc(savedWhen(rows[0].at))} to ${esc(savedWhen(rows[rows.length-1].at))} &mdash; measured, not graded</p>
+      <div class="trend-grid" style="margin-top:14px;">${cards}</div>
+      <p class="readout">None of these movements is good or bad on its own. They tell you whether the way you write has actually shifted, or whether it only feels like it has.</p>
+    </div>`;
+  host.hidden = false;
+}
+
+async function loadTrend(){
+  let rows;
+  try {
+    const res = await fetch("/snapshots", { headers: billedHeaders() });
+    if (!res.ok) return;                     // no server, or no id yet
+    rows = await res.json();
+  } catch(e){ return; }                      // static hosting, no backend
+  // One profile is a reading, not a trend. Say nothing until there are two.
+  if (!Array.isArray(rows) || rows.length < 2) return;
+  renderTrend(rows);
+}
+
 function renderMirror(p, animate){
   $("#tallyDocs").textContent = p.documents;
   const who = p.source==="example" ? "the example corpus" : "your writing";
@@ -1632,6 +1730,10 @@ function enterApp(profile){
   document.querySelectorAll(".panel").forEach(pl=>pl.setAttribute("data-active", String(pl.dataset.panel==="mirror")));
   setTimeout(()=>{ intake.style.display="none"; }, 520);
   window.scrollTo(0,0);
+  // A server-measured profile has just been written to the history, so the
+  // series is one point longer than whatever the chart is currently showing.
+  // Example and in-browser profiles aren't stored, and re-reading is harmless.
+  loadTrend();
 }
 function showReading(){
   $("#actions").innerHTML = `<div class="reading"><div class="label">Reading your writing&hellip;</div><div class="scan"></div></div>`;
@@ -1677,6 +1779,10 @@ async function forgetSaved(){
   SAVED_PROFILE = null;
   const row = $("#savedRow");
   if (row) row.hidden = true;
+  // DELETE /profiles drops the snapshot history too, so the chart has to go
+  // with it — leaving it up would show data the server no longer holds.
+  const trend = $("#mirrorTrend");
+  if (trend){ trend.innerHTML = ""; trend.hidden = true; }
 }
 
 async function handleFiles(files){
@@ -1783,5 +1889,5 @@ wire();
 // Ask the server whether anything is being sold, finish any checkout the
 // visitor is coming back from, then offer whatever profile it already holds
 // for this browser. All three no-op without a backend.
-refreshEntitlement().then(claimCheckout).then(findSaved);
+refreshEntitlement().then(claimCheckout).then(findSaved).then(loadTrend);
 </script>
