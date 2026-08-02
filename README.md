@@ -174,14 +174,17 @@ voice outright.
 
 - Recency weighting (exponential decay, ~120-day half-life) once samples carry
   timestamps — Drive export loses them, the Classroom API keeps them
-- A "your writing over time" view. `GET /snapshots` already returns the series
-  per user; nothing draws it yet.
-- The Assignments and Test Prep panels are still sample data, and say so on
-  screen. Make them real or cut them before strangers see the app.
+- The Assignments and Test Prep panels are still sample data. `build_share.py`
+  strips both from the published page, so no stranger sees them — but they're
+  still the weakest thing in the local app, and they either get real or get cut.
+- Before real money: the Stripe CLI (`stripe listen`) for an end-to-end webhook
+  test, a Resend verified sending domain, and a live Stripe account. See
+  `backend/BILLING.md` — the account has to belong to an adult.
 
 Done since: the browser app talks to the backend for profiling, Compose and
 Draft Feedback; profiles are stored per user and offered back on a return
-visit; the server has CORS, rate limits, and license-key email.
+visit; the server has CORS, rate limits, and license-key email; the Mirror
+draws a writing-over-time series once it holds two or more profiles.
 
 ### Account-based paths (only if this becomes a real product)
 
