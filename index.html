@@ -569,18 +569,18 @@
         <div>
           <h4 class="worklist-title">To do <span class="mono">3</span></h4>
           <div class="card"><div class="queue">
-            <div class="item soon"><div><div class="course">9th Grade Health</div><div class="title">Substance Abuse in Media &mdash; reflection</div></div><span class="status attention">Draft feedback ready</span><span class="due">Wed 30 Jul</span></div>
-            <div class="item"><div><div class="course">U.S. History I Honors</div><div class="title">Unit 3 &mdash; Westward Expansion essay</div></div><span class="status ready">Outline &amp; materials ready</span><span class="due">Wed 5 Aug</span></div>
+            <div class="item soon"><div><div class="course">Health &amp; Wellness</div><div class="title">Media Literacy &mdash; reflection</div></div><span class="status attention">Draft feedback ready</span><span class="due">Wed 30 Jul</span></div>
+            <div class="item"><div><div class="course">World History</div><div class="title">Unit 3 &mdash; Industrial Revolution essay</div></div><span class="status ready">Outline &amp; materials ready</span><span class="due">Wed 5 Aug</span></div>
             <div class="item"><div><div class="course">English</div><div class="title">Summer Reading &mdash; response paper</div></div><span class="status pending">Not started</span><span class="due">Fri 8 Aug</span></div>
           </div></div>
         </div>
         <div>
           <h4 class="worklist-title">Done <span class="mono">4</span></h4>
           <div class="card"><div class="queue">
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Honors Geometry</div><div class="title">Final Review &mdash; Circles</div></div></div><span class="due">turned in 28 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Honors Biology</div><div class="title">Unit 6 &mdash; DNA worksheet</div></div></div><span class="due">turned in 25 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">U.S. History I Honors</div><div class="title">Reconstruction handout</div></div></div><span class="due">turned in 24 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">9th Grade Health</div><div class="title">Nutrition journal</div></div></div><span class="due">turned in 23 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Geometry</div><div class="title">Final Review &mdash; Circles</div></div></div><span class="due">turned in 28 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Biology</div><div class="title">Unit 6 &mdash; DNA worksheet</div></div></div><span class="due">turned in 25 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">World History</div><div class="title">Trade Routes handout</div></div></div><span class="due">turned in 24 Jul</span></div>
+            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Health &amp; Wellness</div><div class="title">Nutrition journal</div></div></div><span class="due">turned in 23 Jul</span></div>
           </div></div>
         </div>
       </div>
@@ -595,7 +595,7 @@
 
       <div class="card">
         <div class="prep-top">
-          <div><h3>Honors Biology &mdash; Unit 6 Test</h3><p class="sub" style="margin-bottom:0">Fri 31 Jul &middot; read from 4 posted documents &middot; multiple choice + diagrams</p></div>
+          <div><h3>Biology &mdash; Unit 6 Test</h3><p class="sub" style="margin-bottom:0">Fri 31 Jul &middot; read from 4 posted documents &middot; multiple choice + diagrams</p></div>
           <span class="status ready">Predicted</span>
         </div>
         <h4 class="pred-h">Most likely to be tested</h4>
@@ -926,8 +926,13 @@ const EXAMPLE = {
   punctuation:{period:66.9,comma:47.0,colon:9.4,apostrophe:4.3,question:2.3,semicolon:1.4},
   openers:[{word:"yes",count:9},{word:"it",count:8},{word:"i",count:8},{word:"the",count:7},{word:"because",count:6},{word:"based",count:5}],
   tics:[{phrase:"should be",docs:6},{phrase:"you can",docs:5},{phrase:"because it",docs:4},{phrase:"based on",docs:4},{phrase:"as well",docs:4},{phrase:"i think",docs:4},{phrase:"can be",docs:4},{phrase:"i do",docs:4}],
-  errors:{doubled_keystrokes:["poisonous,s","legal,l","war,r"],case_stutters:["Ii","Ll"],lowercase_starts:16,
-    likely_typos:[{wrong:"sytoms",suggestion:"symptoms"},{wrong:"intrllrctual",suggestion:"intellectual"},{wrong:"limt",suggestion:"limit"},{wrong:"coing",suggestion:"coping"},{wrong:"soiler",suggestion:"spoiler"}], liveLimited:false},
+  // The error strings are invented stand-ins, not anyone's real transcription
+  // errors — a writing-error list is a fingerprint, and this file is public.
+  // Each one still illustrates its category exactly: a doubled final keystroke,
+  // a shift-key stutter, and typos that are motor slips rather than spelling
+  // gaps (the word is known; the hands got ahead of it).
+  errors:{doubled_keystrokes:["harbor,r","signal,l","dust,t"],case_stutters:["Ii","Ll"],lowercase_starts:16,
+    likely_typos:[{wrong:"paritcle",suggestion:"particle"},{wrong:"mesaure",suggestion:"measure"},{wrong:"lenght",suggestion:"length"},{wrong:"recieve",suggestion:"receive"},{wrong:"thier",suggestion:"their"}], liveLimited:false},
 };
 
 /* ================= draft feedback (Grammarly-style, on your own words) ================= */
@@ -1386,7 +1391,7 @@ function renderMirror(p, animate){
 
   const typos = e.liveLimited
     ? `<div class="card reveal"><h3>Misspellings</h3><p class="sub">needs the full dictionary</p><p class="readout">Live analysis flags transcription slips (left) exactly. Matching typos against the 40,000-word dictionary runs in the Python engine &mdash; drop your file through <span class="mono">ingest.py</span> for that pass.</p></div>`
-    : `<div class="card reveal"><h3>Misspellings</h3><p class="sub">matched against a 40,000-word dictionary</p><ul class="errlist">${e.likely_typos.map(t=>`<li><span class="bad mono">${esc(t.wrong)}</span> <span class="arrow">&rarr;</span> <span class="fix mono">${esc(t.suggestion)}</span></li>`).join("")}</ul><p class="readout"><strong>intrllrctual</strong> is a finger-position slip, not a vocabulary gap &mdash; every wrong letter sits next to the right one on the keyboard. A spellchecker can't tell those apart.</p></div>`;
+    : `<div class="card reveal"><h3>Misspellings</h3><p class="sub">matched against a 40,000-word dictionary</p><ul class="errlist">${e.likely_typos.map(t=>`<li><span class="bad mono">${esc(t.wrong)}</span> <span class="arrow">&rarr;</span> <span class="fix mono">${esc(t.suggestion)}</span></li>`).join("")}</ul><p class="readout"><strong>${esc((e.likely_typos[0]||{}).wrong||"")}</strong> is a finger-position slip, not a vocabulary gap &mdash; the wrong letters sit next to the right ones on the keyboard. A spellchecker can't tell those apart.</p></div>`;
 
   const errs = `
     <div class="grid-2">

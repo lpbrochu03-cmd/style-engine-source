@@ -150,7 +150,7 @@ def _common_words() -> list[str]:
 def find_errors(text: str) -> ErrorProfile:
     profile = ErrorProfile()
 
-    # "war,r"  "legal,l"  "poisonous,s" — trailing letter repeated past the comma
+    # "dust,t"  "signal,l"  "harbor,r" — trailing letter repeated past the comma
     for match in re.finditer(r"\b(\w+)(\w),\2\b", text):
         profile.doubled_keystrokes.append(match.group(0))
 
@@ -277,7 +277,7 @@ def find_tics(documents: list[str], min_docs: int = 3, sizes=(2, 3, 4)) -> list[
                 if all(t in STOPWORDS for t in gram):
                     continue
                 # All content words and no function word is a topic phrase
-                # ("westward expansion"), not a voice habit — drop it.
+                # ("trade routes"), not a voice habit — drop it.
                 if not any(t in STOPWORDS for t in gram):
                     continue
                 seen.add(" ".join(gram))
