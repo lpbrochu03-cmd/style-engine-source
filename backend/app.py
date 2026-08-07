@@ -23,6 +23,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,6 +41,7 @@ import billing
 import emailer
 import ratelimit
 import store
+import promos
 import waitlist
 
 ROOT = Path(__file__).resolve().parent.parent  # the style-engine folder
@@ -135,6 +137,7 @@ billing.init()
 store.init()
 accounts.init()
 waitlist.init()
+promos.init()
 
 
 def account_of(session: str | None) -> dict | None:
@@ -1165,6 +1168,71 @@ def _markdown_page(path: Path, title: str) -> str:
 </style></head><body><a class="back" href="/">&larr; Style Engine</a>
 {body}
 </body></html>"""
+
+
+# -------------------------------------------------------------------- shop
+
+
+@app.get("/store")
+def store_page():
+    """The back room. Not linked from anywhere in the app — you get here by
+    typing `s.store` on the page, or by knowing the address.
+
+    Worth being straight about what that hiding is: it's a door without a sign,
+    not a lock. Anyone who types /store lands here, and nothing behind it is
+    secret — the stock list is a file in the repo. It's a nice thing to find,
+    not a security boundary, and nothing that needs one lives here.
+    """
+    return FileResponse(str(ROOT / "store.html"), media_type="text/html; charset=utf-8")
+
+
+@app.get("/store/products")
+def store_products():
+    """The stock list, minus anything marked hidden.
+
+    Read per request rather than cached: editing store.json and refreshing the
+    page is the whole publishing workflow, and a cache would turn that into
+    "why isn't my change showing".
+    """
+    import json
+
+    try:
+        data = json.loads((ROOT / "store.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(500, f"The stock list couldn't be read: {exc}")
+    products = [p for p in data.get("products", []) if p.get("status") != "hidden"]
+    return {"shop": data.get("shop", {}), "products": products}
+
+
+class RedeemReq(BaseModel):
+    code: str
+    email: str
+
+
+@app.post("/promo/redeem")
+def promo_redeem(req: RedeemReq, request: Request, background: BackgroundTasks,
+                 x_client_id: str | None = Header(default=None)):
+    """Turn a promo code into a license key.
+
+    Rate limited hard: without it, this endpoint is a free oracle for guessing
+    codes, and a short code people can type is a short code a script can guess.
+    """
+    email = accounts.normalize_email(req.email)
+    if not email:
+        raise HTTPException(400, "That doesn't look like an email address.")
+    enforce("promo", request, None, x_client_id)
+
+    row, why = promos.redeem(req.code, email)
+    if not row:
+        raise HTTPException(400, why or "That code didn't work.")
+
+    days = max(0, round(((row.get("current_period_end") or 0) - time.time()) / 86400))
+    emailed = False
+    if emailer.enabled():
+        background.add_task(emailer.send_license, email, row["key"], row.get("plan"),
+                            f"promo-{row['key']}")
+        emailed = True
+    return {"license_key": row["key"], "plan": row.get("plan"), "days": days, "emailed": emailed}
 
 
 @app.get("/privacy")

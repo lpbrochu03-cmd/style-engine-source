@@ -52,6 +52,9 @@ DEFAULTS = {
     # used to bother someone who never signed up.
     "signin": "6/hour",
     "waitlist": "5/hour",
+    # A code short enough to read off a screen is short enough to guess, so
+    # this is the tightest limit here.
+    "promo": "8/hour",
 }
 
 # All-callers ceilings, per endpoint. Roughly an order of magnitude above one
@@ -64,6 +67,7 @@ GLOBAL_DEFAULTS = {
     "checkout": "200/hour",
     "signin": "200/hour",
     "waitlist": "400/hour",
+    "promo": "300/hour",
 }
 
 # Bounds the memory a flood of distinct callers can occupy. Oldest-seen entries

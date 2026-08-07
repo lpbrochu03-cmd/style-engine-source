@@ -2712,6 +2712,25 @@ function applyShareMode(){
   if (note) note.textContent = "Reads your own writing and reports what it finds. Everything happens in this tab — nothing is uploaded, stored, or sent anywhere.";
 }
 
+/* The back room.
+   Type "s.store" anywhere on the page and the shop opens. It isn't in the nav,
+   it isn't in the footer, and nothing links to it — you find it because someone
+   told you, which is the only fun way to find a shop.
+   Deliberately not a security thing: /store is a plain URL and the stock list
+   is a file in the repo. It's an unmarked door, not a locked one, so nothing
+   that needs a lock is kept behind it. */
+const DOOR = "s.store";
+let knock = "";
+addEventListener("keydown", e => {
+  // Never while someone is typing into something — an essay containing the
+  // letters s.store would otherwise walk the writer out of their own draft.
+  const el = document.activeElement, tag = el && el.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || (el && el.isContentEditable)) return;
+  if (e.key.length !== 1) return;
+  knock = (knock + e.key.toLowerCase()).slice(-DOOR.length);
+  if (knock === DOOR) { knock = ""; location.href = "/store"; }
+});
+
 applyShareMode();
 wire();
 // Read on arrival, not at submit. Someone lands from a TikTok link, measures

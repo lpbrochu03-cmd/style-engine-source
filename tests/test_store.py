@@ -1,0 +1,125 @@
+"""Promo codes and the back room.
+
+The codes are the part that matters: they hand out real access with no payment
+account behind them, which makes them both the only marketing lever available
+before launch and the only thing on this server that a stranger can guess.
+"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT))
+
+TMP = Path(tempfile.mkdtemp(prefix="se-store-test-"))
+os.environ["STYLE_ENGINE_ENV_FILE"] = ""
+os.environ["STYLE_ENGINE_RATE_LIMIT"] = "off"
+os.environ.pop("RESEND_API_KEY", None)
+os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)
+os.environ["STYLE_ENGINE_WAITLIST"] = "1"     # the state a code exists to open
+
+import accounts, billing, promos, store, waitlist          # noqa: E402
+for mod, name in ((accounts, "accounts"), (billing, "billing"), (promos, "promos"),
+                  (store, "profiles"), (waitlist, "waitlist")):
+    mod.DB_PATH = TMP / f"{name}.db"
+
+import app as api                                           # noqa: E402
+from fastapi.testclient import TestClient
+from fastapi import HTTPException
+
+MODEL_CALLED = 599
+api.anthropic_client = lambda: (_ for _ in ()).throw(
+    HTTPException(MODEL_CALLED, "a gate opened and the model would have been called"))
+os.environ["ANTHROPIC_API_KEY"] = "sk-ant-not-real"
+
+promos.init()
+client = TestClient(api.app)
+ok, fail = 0, 0
+
+
+def check(label, cond, detail=""):
+    global ok, fail
+    if cond:
+        ok += 1
+        print(f"  PASS  {label}")
+    else:
+        fail += 1
+        print(f"  FAIL  {label}  {detail}")
+
+
+ME = {"X-Client-Id": "shopper-000001"}
+
+print("\nmaking a code")
+promos.create("LAUNCH", plan="pro_monthly", days=90, max_uses=2)
+check("it exists", promos.find("launch")["code"] == "LAUNCH")
+check("case doesn't matter", promos.normalize(" launch ") == "LAUNCH")
+check("punctuation isn't a code", promos.normalize("LAUNCH-2!") is None)
+try:
+    promos.create("X", days=30)
+    check("too short is refused", False)
+except ValueError:
+    check("too short is refused", True)
+
+print("\nredeeming")
+r = client.post("/promo/redeem", headers=ME, json={"code": "nope", "email": "a@example.com"})
+check("an unknown code is refused", r.status_code == 400, r.text[:120])
+check("and says so in words a person can act on",
+      "recognise" in r.json()["detail"], r.text[:120])
+r = client.post("/promo/redeem", headers=ME, json={"code": " launch ", "email": " Buyer@Example.COM "})
+check("a real one issues a key", r.status_code == 200 and r.json()["license_key"].startswith("se_"), r.text[:160])
+check("for the right number of days", 89 <= r.json()["days"] <= 90, r.json())
+KEY = r.json()["license_key"]
+
+check("and that key opens the thing the waitlist was holding",
+      client.post("/compose", headers={**ME, "X-License-Key": KEY},
+                  json={"profile": {}, "intent": "x"}).status_code == MODEL_CALLED)
+check("someone with no key is still waiting",
+      client.post("/compose", headers={"X-Client-Id": "other-shopper"},
+                  json={"profile": {}, "intent": "x"}).json()["detail"]["error"] == "waitlist")
+
+print("\nspending it twice")
+again = client.post("/promo/redeem", headers=ME, json={"code": "LAUNCH", "email": "buyer@example.com"})
+check("the same person gets the same key back", again.json()["license_key"] == KEY, again.text[:160])
+check("and it didn't cost a second use", promos.find("LAUNCH")["used"] == 1, promos.find("LAUNCH"))
+client.post("/promo/redeem", headers=ME, json={"code": "LAUNCH", "email": "second@example.com"})
+check("a second person can use it", promos.find("LAUNCH")["used"] == 2)
+r = client.post("/promo/redeem", headers=ME, json={"code": "LAUNCH", "email": "third@example.com"})
+check("but a used-up code stops", r.status_code == 400 and "used up" in r.json()["detail"], r.text[:120])
+
+print("\nturning one off")
+promos.create("OFFME", days=30)
+promos.set_active("OFFME", False)
+r = client.post("/promo/redeem", headers=ME, json={"code": "OFFME", "email": "x@example.com"})
+check("an off code is refused", r.status_code == 400 and "turned off" in r.json()["detail"], r.text[:120])
+promos.create("GONE", days=30, expires_in_days=-1)
+r = client.post("/promo/redeem", headers=ME, json={"code": "GONE", "email": "x@example.com"})
+check("so is an expired one", "expired" in r.json()["detail"], r.text[:120])
+
+print("\nan address is still an address")
+check("a non-address is refused before any code lookup",
+      client.post("/promo/redeem", headers=ME, json={"code": "LAUNCH", "email": "nope"}).status_code == 400)
+
+print("\nthe back room")
+r = client.get("/store")
+check("the page is served", r.status_code == 200 and "back room" in r.text.lower(), r.status_code)
+# "Not linked" means no anchor and no nav entry — the door is unmarked. The
+# code that navigates there on the keystroke obviously mentions the path, and
+# so does the comment explaining that this is a door and not a lock.
+page = client.get("/").text
+check("nothing on the page links to it",
+      'href="/store' not in page and 'data-panel="store"' not in page,
+      "the door is meant to be unmarked")
+check("but the keystroke that opens it is there", 'location.href = "/store"' in page)
+r = client.get("/store/products")
+check("the stock list loads", r.status_code == 200 and len(r.json()["products"]) >= 1, r.text[:160])
+check("every item has what the page needs to draw it",
+      all(p.get("name") and p.get("kind") and "price" in p for p in r.json()["products"]),
+      r.json()["products"])
+check("hidden items stay out of it",
+      all(p.get("status") != "hidden" for p in r.json()["products"]))
+
+print(f"\n{ok} passed, {fail} failed")
+sys.exit(1 if fail else 0)

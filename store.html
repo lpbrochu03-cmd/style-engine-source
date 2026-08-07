@@ -1,0 +1,306 @@
+<title>The back room — Style Engine</title>
+
+<script>
+  /* Same look the app was left in. The shop is a room in the same building. */
+  try {
+    var p = localStorage.getItem("style-engine-palette");
+    if (p) document.documentElement.setAttribute("data-palette", p);
+    var t = localStorage.getItem("style-engine-theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+
+<style>
+  /* Tokens, matching the app. Kept as a copy rather than an import because this
+     page has to open on its own, instantly, with nothing else loaded. */
+  :root, :root[data-palette="sage"] {
+    --l-ground:#e7e8e0; --l-surface:#f4f5ef; --l-surface-2:#dcded3;
+    --l-ink:#191b14; --l-ink-2:#4b4e43; --l-ink-3:#7d8173; --l-line:#c5c7b9;
+    --l-accent:#2b6141; --l-accent-soft:#d6e3d8; --l-on-accent:#f4f5ef;
+    --d-ground:#14160f; --d-surface:#1c1e16; --d-surface-2:#24271c;
+    --d-ink:#ecefe0; --d-ink-2:#b4b8a4; --d-ink-3:#7f8472; --d-line:#2f3325;
+    --d-accent:#74c491; --d-accent-soft:#1c2a1e; --d-on-accent:#14160f;
+  }
+  :root[data-palette="newsprint"] {
+    --l-ground:#e6e5e1; --l-surface:#f2f1ed; --l-surface-2:#d9d7d1;
+    --l-ink:#17171a; --l-ink-2:#4a4a50; --l-ink-3:#7c7c84; --l-line:#c5c3bc;
+    --l-accent:#22222a; --l-accent-soft:#dcdad4; --l-on-accent:#f2f1ed;
+    --d-ground:#131316; --d-surface:#1b1b1f; --d-surface-2:#232329;
+    --d-ink:#eceae4; --d-ink-2:#b0aea8; --d-ink-3:#7d7b76; --d-line:#2e2e35;
+    --d-accent:#e8e6df; --d-accent-soft:#26262c; --d-on-accent:#131316;
+  }
+  :root[data-palette="blueprint"] {
+    --l-ground:#eaeef4; --l-surface:#f6f8fb; --l-surface-2:#dbe2ec;
+    --l-ink:#10192b; --l-ink-2:#3d4b63; --l-ink-3:#6f7c94; --l-line:#bfcada;
+    --l-accent:#1b4f8f; --l-accent-soft:#d5e2f2; --l-on-accent:#f6f8fb;
+    --d-ground:#0b1f38; --d-surface:#102748; --d-surface-2:#163055;
+    --d-ink:#e8f0fb; --d-ink-2:#a9bdd8; --d-ink-3:#7288a8; --d-line:#1e3b64;
+    --d-accent:#7fb2f0; --d-accent-soft:#14294a; --d-on-accent:#0b1f38;
+  }
+  :root[data-palette="ink"] {
+    --l-ground:#ecebf0; --l-surface:#f7f6fa; --l-surface-2:#e0dde8;
+    --l-ink:#1a1725; --l-ink-2:#4a4560; --l-ink-3:#7b7590; --l-line:#cbc6d6;
+    --l-accent:#55408c; --l-accent-soft:#e0daf0; --l-on-accent:#f7f6fa;
+    --d-ground:#131120; --d-surface:#1a1729; --d-surface-2:#221e34;
+    --d-ink:#ece9f5; --d-ink-2:#b2acc6; --d-ink-3:#7d7794; --d-line:#2d2743;
+    --d-accent:#a48ce8; --d-accent-soft:#221c3a; --d-on-accent:#131120;
+  }
+  :root[data-palette="slate"] {
+    --l-ground:#e4e6e7; --l-surface:#f1f3f4; --l-surface-2:#d6dadc;
+    --l-ink:#14181a; --l-ink-2:#444b4f; --l-ink-3:#757d82; --l-line:#bcc3c6;
+    --l-accent:#35586b; --l-accent-soft:#d6e0e6; --l-on-accent:#f1f3f4;
+    --d-ground:#101315; --d-surface:#171b1e; --d-surface-2:#1f2427;
+    --d-ink:#e9edef; --d-ink-2:#adb5b9; --d-ink-3:#788085; --d-line:#2a3034;
+    --d-accent:#8fb4c9; --d-accent-soft:#182a34; --d-on-accent:#101315;
+  }
+  :root {
+    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
+    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
+    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
+      --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
+      --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
+    --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
+    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
+  }
+  :root[data-theme="light"] {
+    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
+    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
+    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  /* Same rule as the app: the machine talks in monospace. In here that reads as
+     a stock list, which is what this is. */
+  h1, h2, h3, .mono { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; }
+  h1, h2, h3 { font-weight: 500; margin: 0; letter-spacing: -.02em; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .sheet { max-width: 940px; margin: 0 auto; padding: clamp(28px, 6vw, 76px) clamp(20px, 5vw, 44px) 90px; }
+
+  /* A manifest header: where you are, what's in stock, and the door back. */
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+  .back { font-family: ui-monospace, Consolas, monospace; font-size: 12px; text-decoration: none; color: var(--ink-3); }
+  .back:hover { color: var(--ink); }
+  .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 11px; text-transform: uppercase;
+             letter-spacing: .2em; color: var(--ink-3); margin-bottom: 12px; }
+  h1 { font-size: clamp(28px, 5vw, 44px); letter-spacing: -.04em; line-height: 1.05; }
+  .tagline { color: var(--ink-2); margin: 12px 0 0; max-width: 46ch; font-size: 15.5px; }
+
+  .rule { height: 8px; margin: 34px 0 0;
+    background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 11px);
+    border-bottom: 1px solid var(--ink-3); }
+
+  /* Redemption slip. Sits above the stock because a code in hand is the reason
+     most people are on this page at all. */
+  .slip { border-bottom: 1px solid var(--line); padding: 22px 0 26px; }
+  .slip h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .slip p { color: var(--ink-2); font-size: 14px; margin: 6px 0 14px; max-width: 60ch; }
+  .row-form { display: flex; flex-wrap: wrap; gap: 8px; }
+  input[type=text], input[type=email] {
+    border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--ink);
+    padding: 10px 12px; font: inherit; font-size: 14px; min-width: 0;
+  }
+  input:focus { border-color: var(--accent); outline: none; }
+  #code { flex: 0 0 190px; font-family: ui-monospace, Consolas, monospace;
+          text-transform: uppercase; letter-spacing: .12em; }
+  #email { flex: 1 1 240px; }
+  .btn {
+    font-family: ui-monospace, Consolas, monospace; font-size: 12.5px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 10px 16px; border-radius: 2px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { opacity: .9; color: var(--on-accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .note { font-size: 13px; color: var(--ink-3); margin: 12px 0 0; }
+  .note.bad { color: var(--accent); }
+  .key { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: var(--surface-2);
+         padding: 12px 14px; word-break: break-all; user-select: all; margin: 12px 0 0; }
+
+  /* The stock itself: ruled rows with catalogue numbers, not a grid of cards
+     with placeholder photography. There are no photographs, and inventing a
+     product shot for a single HTML file would be the fake part. */
+  .stock { margin-top: 6px; }
+  .item {
+    display: grid; grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: 22px; align-items: start; padding: 26px 0; border-bottom: 1px solid var(--line);
+  }
+  .cat { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--ink-3); padding-top: 3px; }
+  .item h3 { font-size: 17px; letter-spacing: -.02em; }
+  .kind { font-family: ui-monospace, Consolas, monospace; font-size: 10px; text-transform: uppercase;
+          letter-spacing: .14em; color: var(--ink-3); display: block; margin-bottom: 5px; }
+  .blurb { color: var(--ink-2); font-size: 14.5px; margin: 8px 0 0; max-width: 58ch; }
+  .detail { color: var(--ink-3); font-size: 13px; margin: 6px 0 0; max-width: 58ch; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tag { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--ink-3);
+         border: 1px solid var(--line); padding: 3px 7px; }
+  .right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .price { font-family: ui-monospace, Consolas, monospace; font-size: 20px;
+           font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .soon { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; text-transform: uppercase;
+          letter-spacing: .12em; color: var(--ink-3); }
+  .foot { margin-top: 42px; color: var(--ink-3); font-size: 13px; max-width: 62ch; }
+  .empty { padding: 40px 0; color: var(--ink-3); }
+
+  @media (max-width: 620px) {
+    .item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .cat { padding-top: 0; }
+    .right { align-items: flex-start; text-align: left; }
+  }
+</style>
+
+<div class="sheet">
+  <div class="top">
+    <div>
+      <p class="eyebrow" id="eyebrow">Style Engine &mdash; not on the menu</p>
+      <h1 id="shopName">The back room</h1>
+      <p class="tagline" id="shopTag"></p>
+    </div>
+    <a class="back" href="/">&larr; back to the app</a>
+  </div>
+  <div class="rule"></div>
+
+  <section class="slip">
+    <h2>Got a code?</h2>
+    <p>Redeem it here and the key lands in your inbox &mdash; and on this page, in case you
+      close the tab. No card, no account.</p>
+    <div class="row-form">
+      <input id="code" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false">
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+      <button class="btn primary" id="redeem">Redeem</button>
+    </div>
+    <p class="note" id="codeNote"></p>
+    <div id="codeOut"></div>
+  </section>
+
+  <section class="stock" id="stock"></section>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const money = (cents, currency) => {
+  if (cents == null) return "";
+  const whole = cents % 100 === 0;
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: (currency || "usd").toUpperCase(),
+      minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(cents / 100);
+  } catch (e) { return "$" + (cents / 100).toFixed(whole ? 0 : 2); }
+};
+
+const KINDS = { digital: "Digital", merch: "Merch" };
+
+async function load(){
+  let data;
+  try {
+    const res = await fetch("/store/products");
+    if (!res.ok) throw new Error(String(res.status));
+    data = await res.json();
+  } catch (e) {
+    $("#stock").innerHTML = `<p class="empty">The shop can't reach the server, so there's nothing to show.
+      Start it with <span class="mono">uvicorn app:app --port 8000</span> and reload.</p>`;
+    return;
+  }
+
+  const shop = data.shop || {};
+  if (shop.name) { $("#shopName").textContent = shop.name; document.title = shop.name + " — Style Engine"; }
+  $("#shopTag").textContent = shop.tagline || "";
+
+  const products = data.products || [];
+  if (!products.length){
+    $("#stock").innerHTML = `<p class="empty">Nothing in stock yet.</p>`;
+    return;
+  }
+
+  $("#stock").innerHTML = products.map((p, i) => {
+    // A catalogue number, because a stock list has one and because it gives you
+    // something to say on the phone that isn't the whole product name.
+    const cat = "SE-" + String(i + 1).padStart(2, "0");
+    const buy = p.status === "live" && p.url
+      ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
+      : `<span class="soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;
+    return `<article class="item">
+      <div class="cat">${cat}</div>
+      <div>
+        <span class="kind">${esc(KINDS[p.kind] || p.kind || "")}</span>
+        <h3>${esc(p.name)}</h3>
+        <p class="blurb">${esc(p.blurb || "")}</p>
+        ${p.detail ? `<p class="detail">${esc(p.detail)}</p>` : ""}
+        ${(p.tags || []).length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+      <div class="right">
+        <span class="price">${esc(money(p.price, p.currency))}</span>
+        ${buy}
+      </div>
+    </article>`;
+  }).join("");
+
+  const soon = products.filter(p => p.status !== "live").length;
+  $("#foot").textContent = soon
+    ? `${products.length} things listed, ${soon} not buyable yet — there's no payment account behind this shop until an adult owns one. A code still works.`
+    : `${products.length} things listed.`;
+}
+
+async function redeem(){
+  const code = $("#code").value.trim(), email = $("#email").value.trim();
+  const note = $("#codeNote");
+  note.className = "note";
+  if (!code) { note.textContent = "Type the code first."; return; }
+  if (!email) { note.textContent = "And an address to send the key to."; return; }
+  $("#redeem").disabled = true;
+  note.textContent = "Checking…";
+  try {
+    const res = await fetch("/promo/redeem", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, email }),
+    });
+    const data = await res.json();
+    if (!res.ok){
+      note.className = "note bad";
+      note.textContent = typeof data.detail === "string" ? data.detail : "That didn't work.";
+      $("#redeem").disabled = false;
+      return;
+    }
+    note.textContent = data.emailed
+      ? `Redeemed. The key is on its way to ${email} — and here it is too:`
+      : "Redeemed. Here's your key — copy it now, this server can't email it:";
+    $("#codeOut").innerHTML = `<p class="key">${esc(data.license_key)}</p>
+      <p class="note">Paste it into the app at any wall: <b>Already subscribed?</b> &rarr; Use key.
+      It's good for ${data.days} days.</p>`;
+  } catch (e) {
+    note.className = "note bad";
+    note.textContent = "Couldn't reach the server.";
+    $("#redeem").disabled = false;
+  }
+}
+
+$("#redeem").addEventListener("click", redeem);
+$("#email").addEventListener("keydown", e => { if (e.key === "Enter") redeem(); });
+$("#code").addEventListener("keydown", e => { if (e.key === "Enter") $("#email").focus(); });
+
+// A code in the link — /store?code=LAUNCH — so a video caption can carry it and
+// nobody has to type it correctly off a screen.
+const fromUrl = new URLSearchParams(location.search).get("code");
+if (fromUrl) $("#code").value = fromUrl.toUpperCase().slice(0, 24);
+
+load();
+</script>
