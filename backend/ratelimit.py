@@ -51,6 +51,7 @@ DEFAULTS = {
     # many links one inbox can be sent — which is what stops the endpoint being
     # used to bother someone who never signed up.
     "signin": "6/hour",
+    "waitlist": "5/hour",
 }
 
 # All-callers ceilings, per endpoint. Roughly an order of magnitude above one
@@ -62,6 +63,7 @@ GLOBAL_DEFAULTS = {
     "profile": "120/hour",
     "checkout": "200/hour",
     "signin": "200/hour",
+    "waitlist": "400/hour",
 }
 
 # Bounds the memory a flood of distinct callers can occupy. Oldest-seen entries

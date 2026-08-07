@@ -498,6 +498,19 @@
   }
   .readout strong { color: var(--ink); font-weight: 600; }
 
+  /* the ask-for-access wall */
+  .wl { border-top-width: 2px; border-top-color: var(--accent); max-width: 62ch; }
+  .wl h3 { color: var(--ink); font-size: 13px; }
+  .wl-body { font-size: 14.5px; line-height: 1.6; color: var(--ink-2); margin: 0 0 18px; }
+  .wl-form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wl-form input {
+    flex: 1 1 220px; border: 1px solid var(--line); border-radius: 0; background: var(--surface);
+    color: var(--ink); padding: 10px 12px; font: inherit; font-size: 14px;
+  }
+  .wl-form input:focus { border-color: var(--accent); outline: none; }
+  .wl-form .btn { flex: 0 0 auto; }
+  .wl-count { font-size: 12.5px; color: var(--ink-3); margin: 12px 0 0; }
+
   .chips { display: flex; flex-wrap: wrap; gap: 7px; }
   .chip { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface-2); border-radius: 5px; padding: 5px 10px; font-size: 13px; }
   .chip .count { font-size: 11px; color: var(--ink-3); }
@@ -1927,7 +1940,70 @@ function planFor(tier, interval){
   return BILLING.plans.find(p => p.tier === tier && p.interval === interval) || null;
 }
 
+// Before there are prices, the wall asks for an email instead of a card. Same
+// 402, same place in the flow — but a price you can't actually pay is worse
+// than no price, and the address is the only thing worth collecting today.
+function renderWaitlist(host, feature, detail){
+  const message = (detail && detail.message) || `${feature} isn't open yet.`;
+  host.innerHTML = `
+    <div class="card wl">
+      <h3>${esc(feature)} &mdash; not open yet</h3>
+      <p class="sub">${esc(message)}</p>
+      <p class="wl-body">The Style Mirror is free and always will be. ${esc(feature)} runs on a
+        model that costs real money per use, so it's opening to a few people at a time.
+        Leave an address and I'll send you a key.</p>
+      <div class="wl-form">
+        <input id="wlEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+        <input id="wlNote" type="text" maxlength="200" placeholder="What do you write? (optional)">
+        <button class="btn primary" id="wlGo">Ask for access</button>
+      </div>
+      <p class="wl-count" id="wlCount"></p>
+    </div>`;
+
+  const submit = async () => {
+    const email = $("#wlEmail").value.trim();
+    if (!email) { $("#wlCount").textContent = "Type your email address first."; return; }
+    $("#wlGo").disabled = true;
+    try {
+      const res = await fetch("/waitlist", {
+        method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ email, note: $("#wlNote").value.trim() || null, source: campaign() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(String(data.detail || res.status));
+      host.innerHTML = `
+        <div class="card wl">
+          <h3>You're on the list</h3>
+          <p class="wl-body">I'll email <b>${esc(data.email)}</b> a key when ${esc(feature)} opens up.
+            Nothing else gets sent to you, and the Mirror keeps working in the meantime.</p>
+        </div>`;
+    } catch (e) {
+      $("#wlGo").disabled = false;
+      $("#wlCount").textContent = "That didn't go through. Try again in a moment.";
+    }
+  };
+  $("#wlGo").addEventListener("click", submit);
+  $("#wlEmail").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+
+  // Real number or no number. "Join 5,000 others" on a page with eleven is the
+  // fastest way to stop being believed about anything else.
+  fetch("/waitlist/count").then(r => r.json()).then(d => {
+    if (d.waiting >= 10) $("#wlCount").textContent = `${d.waiting} people waiting.`;
+  }).catch(() => {});
+}
+
+// Where they came from, so the posts that actually worked are knowable.
+// ?from=tiktok on the link is the whole mechanism.
+function campaign(){
+  try {
+    const p = new URLSearchParams(location.search).get("from");
+    if (p) { localStorage.setItem("style-engine-from", p.slice(0, 60)); return p.slice(0, 60); }
+    return localStorage.getItem("style-engine-from") || null;
+  } catch(e){ return null; }
+}
+
 function renderUpgrade(host, feature, detail){
+  if (detail && detail.error === "waitlist") return renderWaitlist(host, feature, detail);
   const tiers = BILLING.tiers.length ? BILLING.tiers : [{id:"pro", label:"Pro", tagline:"", includes:[feature]}];
   const features = Object.keys(BILLING.features).length ? BILLING.features : {[feature]: "pro"};
   const needs = (detail && detail.needs_tier) || features[feature] || tiers[tiers.length-1].id;
@@ -2631,6 +2707,10 @@ function applyShareMode(){
 
 applyShareMode();
 wire();
+// Read on arrival, not at submit. Someone lands from a TikTok link, measures
+// their writing, clicks around, and only then asks for access — by which point
+// the URL is long gone unless it was banked the moment they arrived.
+campaign();
 // Ask the server whether anything is being sold, finish any checkout or sign-in
 // the visitor is coming back from, then offer whatever profile and checklist it
 // already holds for them. All of it no-ops without a backend.

@@ -134,6 +134,26 @@ def enabled() -> bool:
     return bool(api_key()) and any(price_id(p) for p in PLANS)
 
 
+def waitlist_mode() -> bool:
+    """Locked, but not for sale yet.
+
+        set STYLE_ENGINE_WAITLIST=1
+
+    Without this there are only two states, and neither is right before a
+    payment account exists. Billing off means every gate opens — so a public
+    site would hand out the model-backed features to anyone, on the operator's
+    API bill. Billing on needs live Stripe keys, which is the thing being waited
+    for.
+
+    This is the third: the paid features stay shut, the wall asks for an email
+    instead of a card, and access is granted by hand with issue_key.py. Turn it
+    off the day real prices exist and the same walls start selling.
+
+    A license key still works throughout — that's the whole point of it.
+    """
+    return os.environ.get("STYLE_ENGINE_WAITLIST", "").strip() in {"1", "true", "yes"}
+
+
 # Short strings are refused rather than trusted: an owner key is a bearer token
 # for every paid feature, and `STYLE_ENGINE_OWNER_KEY=dev` on a public host is a
 # free account for whoever guesses it first.
@@ -339,15 +359,20 @@ BOTTOM_TIER = min(TIERS, key=lambda t: TIERS[t]["rank"])
 
 def entitlement(key: str | None) -> dict:
     """What a license key is worth right now. The single question the API asks."""
-    if not enabled():
-        # Nothing is being sold, so nothing is withheld.
-        return {"active": True, "tier": TOP_TIER, "plan": "free-mode",
-                "status": "billing-disabled", "renews_at": None}
-    # Checked before the database: the owner key is issued by the environment,
-    # not by Stripe, so there is no license row to find.
+    # Checked before anything else: the owner key is issued by the environment,
+    # not by Stripe, so there is no license row to find — and it has to work in
+    # every mode, including before billing exists.
     if is_owner(key):
         return {"active": True, "tier": TOP_TIER, "plan": "owner",
                 "status": "owner", "renews_at": None}
+    if not enabled() and not waitlist_mode():
+        # Nothing is being sold and nothing is being held back.
+        return {"active": True, "tier": TOP_TIER, "plan": "free-mode",
+                "status": "billing-disabled", "renews_at": None}
+    if waitlist_mode() and not key:
+        # Shut, but the wall asks for an email rather than a card.
+        return {"active": False, "tier": None, "plan": None,
+                "status": "waitlist", "renews_at": None}
     if not key:
         return {"active": False, "tier": None, "plan": None, "status": "no-key", "renews_at": None}
 

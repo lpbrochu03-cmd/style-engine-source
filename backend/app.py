@@ -40,6 +40,7 @@ import billing
 import emailer
 import ratelimit
 import store
+import waitlist
 
 ROOT = Path(__file__).resolve().parent.parent  # the style-engine folder
 HERE = Path(__file__).resolve().parent
@@ -133,6 +134,7 @@ app.add_middleware(
 billing.init()
 store.init()
 accounts.init()
+waitlist.init()
 
 
 def account_of(session: str | None) -> dict | None:
@@ -213,6 +215,21 @@ def require_feature(license_key: str | None, feature: str) -> None:
     needed = billing.FEATURE_TIER.get(feature, billing.TOP_TIER)
     if result["active"] and billing.tier_allows(result["tier"], feature):
         return
+
+    # Before there are prices, a wall that quotes one is a lie. Same status
+    # code — the page just renders a form instead of a card field.
+    if result["status"] == "waitlist":
+        raise HTTPException(
+            402,
+            {
+                "error": "waitlist",
+                "feature": feature,
+                "needs_tier": needed,
+                "have_tier": None,
+                "status": "waitlist",
+                "message": f"{feature} isn't open yet. Ask for access and I'll send you a key.",
+            },
+        )
 
     label = billing.TIERS[needed]["label"]
     upgrade = bool(result["active"])
@@ -521,6 +538,44 @@ def account_delete(x_session: str | None = Header(default=None)):
     removed = store.forget(store.owner_id(account_id=who["id"]))
     accounts.delete_account(who["id"])
     return {"deleted_profiles": removed, "account_deleted": True}
+
+
+# ---------------------------------------------------------------- waitlist
+
+
+class WaitlistReq(BaseModel):
+    email: str
+    note: str | None = None
+    source: str | None = None
+
+
+@app.post("/waitlist")
+def waitlist_join(
+    req: WaitlistReq,
+    request: Request,
+    x_client_id: str | None = Header(default=None),
+):
+    """Someone asking for access before there's a way to pay for it.
+
+    Deliberately the least interesting endpoint here: it takes an address and a
+    sentence, and it answers the same way whether or not that address was
+    already on the list. Nothing is verified, because nothing is granted — the
+    address only becomes worth anything when a key is issued to it by hand.
+    """
+    email = accounts.normalize_email(req.email)
+    if not email:
+        raise HTTPException(400, "That doesn't look like an email address.")
+    enforce("waitlist", request, None, x_client_id)
+    waitlist.add(email, req.note, req.source)
+    return {"joined": True, "email": email}
+
+
+@app.get("/waitlist/count")
+def waitlist_count():
+    """How many people are waiting. Public on purpose — "247 people waiting" is
+    the only social proof a product with no customers has, and the number is
+    real or it doesn't go on the page."""
+    return {"waiting": waitlist.counts()["total"]}
 
 
 # ------------------------------------------------------------- assignments
@@ -859,6 +914,7 @@ def billing_config():
     """
     return {
         "enabled": billing.enabled(),
+        "waitlist": billing.waitlist_mode(),
         "plans": billing.catalog(),
         "tiers": [
             {"id": name, "label": meta["label"], "tagline": meta["tagline"],
