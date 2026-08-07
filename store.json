@@ -9,7 +9,9 @@
     "",
     "status: 'live' is buyable, 'soon' shows with an ask-me button, 'hidden' is",
     "left out of the page entirely. Nothing here is buyable until an adult owns",
-    "the payment account, so everything starts at 'soon'."
+    "the payment account, so everything starts at 'soon'.",
+    "",
+    "shelf: 'main' shows in the app's Store tab. 'back' shows only in the room you reach by typing s.store."
   ],
   "shop": {
     "name": "The back room",
@@ -25,7 +27,12 @@
       "detail": "Built for streamers and desk setups. Drop the file anywhere, open it in a browser, put it on a second monitor.",
       "price": 900,
       "currency": "usd",
-      "tags": ["single file", "no install", "4 themes"]
+      "tags": [
+        "single file",
+        "no install",
+        "4 themes"
+      ],
+      "shelf": "back"
     },
     {
       "id": "style-engine-pro",
@@ -36,7 +43,11 @@
       "detail": "Monthly or yearly. The Style Mirror stays free forever either way.",
       "price": 800,
       "currency": "usd",
-      "tags": ["subscription", "cancel any time"]
+      "tags": [
+        "subscription",
+        "cancel any time"
+      ],
+      "shelf": "main"
     },
     {
       "id": "tee-measured",
@@ -48,7 +59,10 @@
       "price": 2400,
       "currency": "usd",
       "url": "",
-      "tags": ["print on demand"]
+      "tags": [
+        "print on demand"
+      ],
+      "shelf": "main"
     },
     {
       "id": "sticker-ruler",
@@ -60,7 +74,31 @@
       "price": 400,
       "currency": "usd",
       "url": "",
-      "tags": ["vinyl", "3 inch"]
+      "tags": [
+        "vinyl",
+        "3 inch"
+      ],
+      "shelf": "back"
+    },
+    {
+      "id": "founding-key",
+      "kind": "digital",
+      "status": "soon",
+      "shelf": "back",
+      "name": "Founding key",
+      "blurb": "Style Engine Pro, paid once, kept forever — no subscription, no renewal, no price rise later. Fifty of them and then never again.",
+      "detail": "Only sold in here. If you found this room you can have one.",
+      "price": 4900,
+      "currency": "usd",
+      "tags": [
+        "one payment",
+        "50 only",
+        "back room only"
+      ]
     }
-  ]
+  ],
+  "shop_main": {
+    "name": "Store",
+    "tagline": "Style Engine, and the things around it."
+  }
 }

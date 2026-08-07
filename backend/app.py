@@ -1187,8 +1187,12 @@ def store_page():
 
 
 @app.get("/store/products")
-def store_products():
-    """The stock list, minus anything marked hidden.
+def store_products(shelf: str = "main"):
+    """The stock list for one shelf, minus anything marked hidden.
+
+    Two shelves: `main` is the shop with a sign on the door, shown in the app's
+    Store tab. `back` is the room you reach by typing the door open, and it
+    holds things sold nowhere else.
 
     Read per request rather than cached: editing store.json and refreshing the
     page is the whole publishing workflow, and a cache would turn that into
@@ -1200,8 +1204,15 @@ def store_products():
         data = json.loads((ROOT / "store.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HTTPException(500, f"The stock list couldn't be read: {exc}")
-    products = [p for p in data.get("products", []) if p.get("status") != "hidden"]
-    return {"shop": data.get("shop", {}), "products": products}
+
+    if shelf not in {"main", "back"}:
+        raise HTTPException(400, "There are two shelves: main and back.")
+    products = [
+        p for p in data.get("products", [])
+        if p.get("status") != "hidden" and p.get("shelf", "main") == shelf
+    ]
+    header = data.get("shop" if shelf == "back" else "shop_main", {})
+    return {"shop": header, "products": products, "shelf": shelf}
 
 
 class RedeemReq(BaseModel):

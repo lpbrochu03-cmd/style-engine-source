@@ -109,10 +109,18 @@ check("the page is served", r.status_code == 200 and "back room" in r.text.lower
 # code that navigates there on the keystroke obviously mentions the path, and
 # so does the comment explaining that this is a door and not a lock.
 page = client.get("/").text
-check("nothing on the page links to it",
-      'href="/store' not in page and 'data-panel="store"' not in page,
+# The app has its own Store section now, which is a different room — the check
+# is that nothing *links* to the back room, not that the word never appears.
+check("nothing on the page links to it", 'href="/store' not in page,
       "the door is meant to be unmarked")
 check("but the keystroke that opens it is there", 'location.href = "/store"' in page)
+main = client.get("/store/products?shelf=main").json()["products"]
+back = client.get("/store/products?shelf=back").json()["products"]
+check("the two shelves hold different things",
+      main and back and not ({p["id"] for p in main} & {p["id"] for p in back}),
+      {"main": [p["id"] for p in main], "back": [p["id"] for p in back]})
+check("and the back room has something you can't get in the front",
+      any(p["id"] == "founding-key" for p in back))
 r = client.get("/store/products")
 check("the stock list loads", r.status_code == 200 and len(r.json()["products"]) >= 1, r.text[:160])
 check("every item has what the page needs to draw it",

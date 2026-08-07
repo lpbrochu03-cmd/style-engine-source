@@ -168,6 +168,10 @@
   }
 
   * { box-sizing: border-box; }
+  /* The `hidden` attribute only sets display:none through the UA stylesheet, so
+     any explicit display rule beats it — .nav is display:flex, which quietly
+     un-hid every element hidden this way. */
+  [hidden] { display: none !important; }
   body {
     margin: 0; background: var(--ground); color: var(--ink);
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -498,6 +502,78 @@
   }
   .readout strong { color: var(--ink); font-weight: 600; }
 
+  /* The combination, showing itself as it's dialled in. */
+  /* Bottom right, which is the one corner of this layout with nothing in it —
+     bottom left is the palette chips, and the two sat on top of each other. */
+  #knock {
+    position: fixed; right: 20px; bottom: 16px; z-index: 90; pointer-events: none;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 13px; letter-spacing: .34em; color: var(--ink-3);
+    opacity: 0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease;
+  }
+  #knock.on { opacity: .85; transform: none; }
+  #knock::after { content: "_"; opacity: .5; }
+
+  /* The door opening: the ruler edge from every panel heading, swept across the
+     whole page. Half a second, once, and only when you've earned it. */
+  .door-wipe {
+    position: fixed; inset: 0; z-index: 100; pointer-events: none;
+    background:
+      linear-gradient(to right, var(--ground) 0 calc(100% - 3px), var(--accent) calc(100% - 3px) 100%),
+      repeating-linear-gradient(to right, var(--ink-3) 0 1px, transparent 1px 11px) top / 100% 8px no-repeat;
+    transform: translateX(-100%);
+    animation: doorSweep .52s cubic-bezier(.7, 0, .3, 1) forwards;
+  }
+  @keyframes doorSweep { to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .door-wipe { display: none; } }
+
+  /* The two sides. A segmented switch rather than two more items in the same
+     list: Service and Store aren't peers of "Draft Feedback", they're the two
+     halves the panel list lives inside, and a flat list of seven said otherwise. */
+  .sides { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); }
+  .sides button {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em;
+    background: none; border: 0; color: var(--ink-3); padding: 9px 6px; cursor: pointer;
+  }
+  .sides button + button { border-left: 1px solid var(--line); }
+  .sides button:hover { color: var(--ink); }
+  .sides button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+
+  /* Store: the code goes top left, next to the stock rather than above it, so
+     the first thing in the corner is the thing most people arrive holding. */
+  .store-cols { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .store-cols .redeem-col { position: sticky; top: 28px; }
+  .store-cols .card { border-top: 0; padding-top: 0; }
+  .redeem-col .wl-form { flex-direction: column; }
+  .redeem-col .wl-form input, .redeem-col .wl-form .btn { flex: 1 1 auto; width: 100%; }
+  @media (max-width: 780px) {
+    .store-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .store-cols .redeem-col { position: static; }
+  }
+
+  /* store rows, in the app's own ruled language */
+  .st-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 24px; align-items: start; }
+  .st-name { font-size: 16px; color: var(--ink); text-transform: none; letter-spacing: -.02em; margin: 2px 0 0; }
+  .kind { font-family: ui-monospace, Consolas, monospace; font-size: 10px; text-transform: uppercase;
+          letter-spacing: .14em; color: var(--ink-3); }
+  .st-blurb { color: var(--ink-2); font-size: 14.5px; margin: 8px 0 0; max-width: 56ch; }
+  .st-detail { color: var(--ink-3); font-size: 13px; margin: 6px 0 0; max-width: 56ch; }
+  .st-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; text-align: right; }
+  .st-price { font-family: ui-monospace, Consolas, monospace; font-size: 20px;
+              font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .st-soon { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
+             text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .st-key { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: var(--surface-2);
+            padding: 12px 14px; word-break: break-all; user-select: all; margin: 12px 0 10px; }
+  .tag { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--ink-3);
+         border: 1px solid var(--line); padding: 3px 7px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  @media (max-width: 620px) {
+    .st-item { grid-template-columns: minmax(0,1fr); }
+    .st-right { align-items: flex-start; text-align: left; }
+  }
+
   /* the ask-for-access wall */
   .wl { border-top-width: 2px; border-top-color: var(--accent); max-width: 62ch; }
   .wl h3 { color: var(--ink); font-size: 13px; }
@@ -809,16 +885,23 @@
       </svg>
       <h1>Style Engine</h1>
     </div>
+    <!-- Two sides to the product: the thing that measures your writing, and
+         the shop. Everything else is a panel inside one of them. -->
+    <div class="sides" role="tablist" aria-label="Section">
+      <button role="tab" data-side-btn="service" aria-selected="true">Service</button>
+      <button role="tab" data-side-btn="store" aria-selected="false">Store</button>
+    </div>
     <div class="nav" role="tablist">
       <!-- Order is the argument: the Mirror measures your voice, and Compose is
            what that measurement is *for*. Sitting fifth, under two study tools,
            it read as an afterthought. -->
-      <button role="tab" data-panel="mirror" aria-current="true">Style Mirror <span class="tally" id="tallyDocs">&mdash;</span></button>
-      <button role="tab" data-panel="compose">Write in my voice <span class="tally">voice</span></button>
-      <button role="tab" data-panel="feedback">Draft Feedback <span class="tally">1</span></button>
+      <button role="tab" data-panel="mirror" aria-current="true" data-side="service">Style Mirror <span class="tally" id="tallyDocs">&mdash;</span></button>
+      <button role="tab" data-panel="compose" data-side="service">Write in my voice <span class="tally">voice</span></button>
+      <button role="tab" data-panel="feedback" data-side="service">Draft Feedback <span class="tally">1</span></button>
       <!-- The tally is filled by renderWork() from what you've actually added. -->
-      <button role="tab" data-panel="queue">Assignments <span class="tally"></span></button>
-      <button role="tab" data-panel="prep">Test Prep <span class="tally"></span></button>
+      <button role="tab" data-panel="queue" data-side="service">Assignments <span class="tally"></span></button>
+      <button role="tab" data-panel="prep" data-side="service">Test Prep <span class="tally"></span></button>
+      <button role="tab" data-panel="store" data-side="store">Store <span class="tally"></span></button>
     </div>
     <div class="rail-actions">
       <button class="btn" id="restart">&larr; Analyze another</button>
@@ -890,6 +973,32 @@
       </div>
 
       <div id="tpResult"></div>
+    </section>
+
+    <!-- STORE (the one with a sign on the door) -->
+    <section class="panel" data-panel="store">
+      <div class="head"><h2>Store</h2><p>Style Engine, and the things around it</p>
+        <span class="provenance" id="storeProv"><b>Open</b> &mdash; nothing is buyable yet</span></div>
+
+      <div class="store-cols">
+        <div class="redeem-col">
+          <div class="card">
+            <h3>Got a code?</h3>
+            <p class="sub">Redeem it and the key is yours straight away &mdash; no card, no account.</p>
+            <div class="wl-form">
+              <input id="stCode" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:uppercase; letter-spacing:.12em; font-family:ui-monospace,Consolas,monospace;">
+              <input id="stEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+              <button class="btn primary" id="stRedeem">Redeem</button>
+            </div>
+            <p class="wl-count" id="stNote"></p>
+            <div id="stKey"></div>
+          </div>
+        </div>
+        <div>
+          <div id="storeStock"></div>
+          <p class="footnote" id="storeFoot"></p>
+        </div>
+      </div>
     </section>
 
     <!-- FEEDBACK (live) -->
@@ -1425,6 +1534,93 @@ function renderChips(){
     try { localStorage.setItem(PALETTE_STORE, id); } catch(e){}
     renderChips();
   }));
+}
+
+/* ================= the store =================
+   The shop with a sign on the door. Same stock file as the back room, filtered
+   to the main shelf — one catalogue, two rooms, and no second place to keep a
+   price up to date. */
+const KINDS = { digital: "Digital", merch: "Merch" };
+
+const priceOf = (cents, currency) => {
+  if (cents == null) return "";
+  const whole = cents % 100 === 0;
+  try {
+    return new Intl.NumberFormat(undefined, { style:"currency", currency:(currency||"usd").toUpperCase(),
+      minimumFractionDigits: whole?0:2, maximumFractionDigits: whole?0:2 }).format(cents/100);
+  } catch(e){ return `$${(cents/100).toFixed(whole?0:2)}`; }
+};
+
+async function loadStore(){
+  const host = $("#storeStock");
+  if (!host) return;                       // share build ships without the shop
+  let data;
+  try {
+    const res = await fetch("/store/products?shelf=main");
+    if (!res.ok) throw new Error(String(res.status));
+    data = await res.json();
+  } catch(e){
+    host.innerHTML = `<div class="card"><p class="readout">The stock list needs the local server running.</p></div>`;
+    return;
+  }
+  const products = data.products || [];
+  const tally = document.querySelector('.nav button[data-panel="store"] .tally');
+  if (tally) tally.textContent = products.length ? String(products.length) : "";
+
+  host.innerHTML = products.map(p => {
+    const buy = p.status === "live" && p.url
+      ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
+      : `<span class="st-soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;
+    return `<div class="card st-item">
+      <div>
+        <span class="kind">${esc(KINDS[p.kind] || p.kind || "")}</span>
+        <h3 class="st-name">${esc(p.name)}</h3>
+        <p class="st-blurb">${esc(p.blurb || "")}</p>
+        ${p.detail ? `<p class="st-detail">${esc(p.detail)}</p>` : ""}
+        ${(p.tags||[]).length ? `<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+      <div class="st-right"><span class="st-price">${esc(priceOf(p.price, p.currency))}</span>${buy}</div>
+    </div>`;
+  }).join("");
+
+  $("#storeFoot").textContent = products.length
+    ? "Prices are what these will cost. Nothing here can be bought until the payment side is set up — a code still works, and the Style Mirror is free regardless."
+    : "Nothing on this shelf yet.";
+}
+
+async function redeemCode(codeEl, emailEl, noteEl, keyEl, button){
+  const code = codeEl.value.trim(), email = emailEl.value.trim();
+  if (!code) { noteEl.textContent = "Type the code first."; return; }
+  if (!email) { noteEl.textContent = "And an address to send the key to."; return; }
+  button.disabled = true;
+  noteEl.textContent = "Checking…";
+  try {
+    const res = await fetch("/promo/redeem", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ code, email }),
+    });
+    const data = await res.json();
+    if (!res.ok){
+      noteEl.textContent = typeof data.detail === "string" ? data.detail : "That didn't work.";
+      button.disabled = false;
+      return;
+    }
+    noteEl.textContent = data.emailed
+      ? `Redeemed — the key is on its way to ${email}, and it's here too:`
+      : "Redeemed. Copy this now, the server can't email it:";
+    keyEl.innerHTML = `<p class="st-key">${esc(data.license_key)}</p>
+      <div class="btn-row" style="justify-content:flex-start;"><button class="btn" id="stUse">Use it now</button></div>
+      <p class="wl-count">Good for ${data.days} days.</p>`;
+    // Saves them finding the licence box: the key they just earned is already
+    // theirs, so put it in and reload rather than explaining where to paste it.
+    $("#stUse").addEventListener("click", () => {
+      setLicenseKey(data.license_key);
+      location.reload();
+    });
+  } catch(e){
+    noteEl.textContent = "Couldn't reach the server.";
+    button.disabled = false;
+  }
 }
 
 /* ================= accounts =================
@@ -2661,6 +2857,9 @@ function wire(){
 
   $("#fbCheck").addEventListener("click", ()=>{ checkDraft($("#fbBox").value.trim()); });
   $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = SAMPLE_DRAFT; checkDraft(SAMPLE_DRAFT); });
+  $("#stRedeem")?.addEventListener("click", () =>
+    redeemCode($("#stCode"), $("#stEmail"), $("#stNote"), $("#stKey"), $("#stRedeem")));
+  $("#stEmail")?.addEventListener("keydown", e => { if (e.key === "Enter") $("#stRedeem").click(); });
   $("#tpRun")?.addEventListener("click", runTestPrep);
   $("#tpExample")?.addEventListener("click", ()=>{
     $("#tpAbout").value = SAMPLE_PREP.about; $("#tpBox").value = SAMPLE_PREP.material; runTestPrep();
@@ -2668,11 +2867,37 @@ function wire(){
   wireWork();
   wireCompose();
 
-  document.querySelectorAll(".nav button").forEach(btn=> btn.addEventListener("click", ()=>{
-    document.querySelectorAll(".nav button").forEach(b=>b.setAttribute("aria-current", String(b===btn)));
-    document.querySelectorAll(".panel").forEach(pl=>pl.setAttribute("data-active", String(pl.dataset.panel===btn.dataset.panel)));
+  const showPanel = name => {
+    document.querySelectorAll(".nav button").forEach(b =>
+      b.setAttribute("aria-current", String(b.dataset.panel === name)));
+    document.querySelectorAll(".panel").forEach(pl =>
+      pl.setAttribute("data-active", String(pl.dataset.panel === name)));
     window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
-  }));
+  };
+
+  // Switching side shows that side's panel list and opens its first panel, so
+  // "Store" lands on the shop rather than on the shop's menu.
+  const showSide = side => {
+    document.querySelectorAll(".sides button").forEach(b =>
+      b.setAttribute("aria-selected", String(b.dataset.sideBtn === side)));
+    let first = null;
+    document.querySelectorAll(".nav button").forEach(b => {
+      const mine = b.dataset.side === side;
+      b.hidden = !mine;
+      if (mine && !first) first = b;
+    });
+    // The store is one panel, so its list of one is noise. Hide the list and
+    // let the switch itself be the navigation.
+    const nav = document.querySelector(".nav");
+    if (nav) nav.hidden = side === "store";
+    if (first) showPanel(first.dataset.panel);
+  };
+
+  document.querySelectorAll(".nav button").forEach(btn =>
+    btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
+  document.querySelectorAll(".sides button").forEach(btn =>
+    btn.addEventListener("click", () => showSide(btn.dataset.sideBtn)));
+  showSide("service");
   $("#restart").addEventListener("click", ()=> location.reload());
   $("#themeToggle").addEventListener("click", ()=>{
     const cur = document.documentElement.getAttribute("data-theme");
@@ -2701,7 +2926,7 @@ function applyShareMode(){
   // Assignments stays: it's a real checklist now, kept in the visitor's own
   // browser, and it needs nothing behind it. Test Prep and Compose go, because
   // both read or write with the model and a static host has no server to ask.
-  ["prep", "compose"].forEach(name => {
+  ["prep", "compose", "store"].forEach(name => {
     document.querySelector(`.nav button[data-panel="${name}"]`)?.remove();
     document.querySelector(`.panel[data-panel="${name}"]`)?.remove();
   });
@@ -2721,14 +2946,50 @@ function applyShareMode(){
    that needs a lock is kept behind it. */
 const DOOR = "s.store";
 let knock = "";
+
+// The letters appear as you get them right, bottom-left, small. Type one wrong
+// and they're gone. It's the difference between a shortcut and a combination
+// lock: you can feel it turning, so you know you're onto something before you
+// know what.
+function showKnock(text){
+  let el = $("#knock");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "knock";
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.toggle("on", !!text);
+}
+
+function openDoor(){
+  knock = "";
+  showKnock("");
+  if (REDUCED) { location.href = "/store"; return; }
+  // A rule sweeps the page, the way the ruler edge does under every panel
+  // heading, and the door is behind it.
+  const wipe = document.createElement("div");
+  wipe.className = "door-wipe";
+  document.body.appendChild(wipe);
+  setTimeout(() => { location.href = "/store"; }, 520);
+}
+
 addEventListener("keydown", e => {
   // Never while someone is typing into something — an essay containing the
   // letters s.store would otherwise walk the writer out of their own draft.
   const el = document.activeElement, tag = el && el.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || (el && el.isContentEditable)) return;
   if (e.key.length !== 1) return;
-  knock = (knock + e.key.toLowerCase()).slice(-DOOR.length);
-  if (knock === DOOR) { knock = ""; location.href = "/store"; }
+
+  const next = (knock + e.key.toLowerCase()).slice(-DOOR.length);
+  // Longest suffix of what's been typed that still starts the code — so
+  // "sss.store" works, and one wrong key doesn't mean starting over.
+  knock = "";
+  for (let i = 0; i < next.length; i++){
+    if (DOOR.startsWith(next.slice(i))) { knock = next.slice(i); break; }
+  }
+  if (knock === DOOR) return openDoor();
+  showKnock(knock.length >= 2 ? knock : "");
 });
 
 applyShareMode();
@@ -2745,6 +3006,7 @@ refreshEntitlement()
   .then(refreshAccount)
   .then(claimSignin)
   .then(pullWork)
+  .then(loadStore)
   .then(findSaved)
   .then(loadTrend);
 </script>
