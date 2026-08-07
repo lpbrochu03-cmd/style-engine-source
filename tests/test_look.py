@@ -39,6 +39,28 @@ check("nothing quietly follows the OS any more",
       "the toggle is the only thing that decides now")
 check("the toggle still has two states and no third",
       'const next = darkNow() ? "light" : "dark";' in APP)
+# A theme stored while light was the default can't be told apart from never
+# having chosen. Honouring it means the new default never appears for anyone
+# who ever touched the toggle — which is most people who'd notice.
+check("the stored theme key is versioned past the old default",
+      'localStorage.getItem("style-engine-theme-2")' in APP
+      and 'localStorage.getItem("style-engine-theme")' not in APP)
+check("and the back room reads the same key",
+      'localStorage.getItem("style-engine-theme-2")' in SHOP
+      and 'localStorage.getItem("style-engine-theme")' not in SHOP,
+      "the two share a theme; crossing the door must not change the lights")
+
+print("\nthe code box belongs to the side that sells things")
+check("it's in the rail, not inside a panel",
+      APP.index('id="railCode"') < APP.index('class="sides"'))
+check("hidden in the markup so it can't flash before showSide runs",
+      'id="railCode" hidden' in APP)
+check("and shown only on the store side",
+      'code.hidden = side !== "store";' in APP)
+# `hidden` only sets display:none through the UA stylesheet, so any explicit
+# display rule beats it — the exact trap .nav hit once already.
+check("its own display rule doesn't un-hide it",
+      ".rail-code[hidden] { display: none; }" in APP)
 
 print("\nthe browser's own furniture")
 # The one part of a dark theme you cannot style around: scrollbars, the date

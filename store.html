@@ -5,7 +5,9 @@
   try {
     var p = localStorage.getItem("style-engine-palette");
     if (p) document.documentElement.setAttribute("data-palette", p);
-    var t = localStorage.getItem("style-engine-theme");
+    // Same versioned key as the app — the two share a stored theme, so walking
+    // through the door must not change the lights.
+    var t = localStorage.getItem("style-engine-theme-2");
     if (t) document.documentElement.setAttribute("data-theme", t);
   } catch (e) {}
 </script>

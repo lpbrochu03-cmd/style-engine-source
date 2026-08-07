@@ -14,7 +14,13 @@
   try {
     var p = localStorage.getItem("style-engine-palette");
     if (p) document.documentElement.setAttribute("data-palette", p);
-    var t = localStorage.getItem("style-engine-theme");
+    // The key is versioned, and the version was bumped when dark became the
+    // default. Anything stored under the old name was a choice made back when
+    // light was what you got for saying nothing — it can't be told apart from
+    // never having chosen, and honouring it means the new default never
+    // appears for anyone who ever touched the toggle. So: everyone lands on
+    // dark once, and the next choice they make sticks under the new name.
+    var t = localStorage.getItem("style-engine-theme-2");
     if (t) document.documentElement.setAttribute("data-theme", t);
   } catch (e) {}
 </script>
@@ -372,6 +378,9 @@
   /* The code box in the rail. Quiet by default — most people don't have one —
      but always in the same corner, so someone who does never has to hunt. */
   .rail-code { display: flex; flex-direction: column; gap: 7px; }
+  /* `hidden` only sets display:none through the UA stylesheet, so the flex
+     above would quietly un-hide it — the same trap the nav hit. */
+  .rail-code[hidden] { display: none; }
   .rail-code-label { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
     font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
   .rail-code input {
@@ -1047,13 +1056,13 @@
       <h1>Style Engine</h1>
     </div>
 
-    <!-- The code box, top left, on every panel.
-         A code is something you arrive holding, and you can arrive on any
-         screen — so it lives in the corner you read from first rather than
-         inside the shop, which you'd have to know to go looking for. Code and
-         nothing else: an address is only needed to *post* a key, and this one
-         hands it over on the spot. -->
-    <div class="rail-code" id="railCode">
+    <!-- The code box. Top left of the rail, and shown on the Store side only —
+         a code buys something, so it belongs with the things being sold rather
+         than over the Mirror, which has nothing to redeem against. showSide()
+         is what reveals it; hidden here so it never flashes up on first paint
+         before that runs. Code and nothing else: an address is only needed to
+         *post* a key, and this one hands it over on the spot. -->
+    <div class="rail-code" id="railCode" hidden>
       <label class="rail-code-label" for="railCodeInput">Got a code?</label>
       <input id="railCodeInput" type="text" placeholder="LAUNCH" maxlength="24"
              autocomplete="off" spellcheck="false" aria-describedby="railCodeNote">
@@ -1716,7 +1725,9 @@ const PALETTES = [
   { id:"slate",     name:"Slate — instrument",     light:["#e4e6e7","#35586b","#14181a"], dark:["#101315","#8fb4c9","#e9edef"] },
 ];
 const PALETTE_STORE = "style-engine-palette";
-const THEME_STORE = "style-engine-theme";
+// Versioned; see the note in the head script. Bumping it retires every theme
+// choice made while light was the default.
+const THEME_STORE = "style-engine-theme-2";
 
 const savedPalette = () => { try { return localStorage.getItem(PALETTE_STORE) || "sage"; } catch(e){ return "sage"; } };
 
@@ -3279,6 +3290,12 @@ function wire(){
     // let the switch itself be the navigation.
     const nav = document.querySelector(".nav");
     if (nav) nav.hidden = side === "store";
+    // A code buys something, so it belongs on the side that sells things. In
+    // the rail rather than inside the panel, so it's the first thing in the
+    // corner when you cross over — but not sitting over the Mirror, which has
+    // nothing to redeem against.
+    const code = document.querySelector("#railCode");
+    if (code) code.hidden = side !== "store";
     if (first) showPanel(first.dataset.panel);
   };
 
