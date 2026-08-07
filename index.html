@@ -1,3 +1,8 @@
+<!-- Declared, not guessed. Served from the backend this arrives with a charset
+     header and the point is moot; opened from a file, or from a static host
+     that doesn't set one, the browser falls back to a locale default and every
+     em dash in the page turns into "â€”". The palette names were showing it. -->
+<meta charset="utf-8">
 <title>Style Engine</title>
 
 <script>
@@ -831,7 +836,10 @@
 
   <div class="intake-hero">
     <h2>See how <em>you</em> actually write.</h2>
-    <p>Drop in your schoolwork and it measures your writing back to you &mdash; sentence rhythm, the phrases you lean on, how you open an argument, the typos that are really just your hands moving too fast. Nothing is generated. Nothing is sent anywhere.</p>
+    <!-- The last two sentences are a promise, and applyShareMode() narrows the
+         second one on a build that has a backend behind it: your writing still
+         never leaves the tab, but an address you choose to type does. -->
+    <p id="heroPromise">Drop in your schoolwork and it measures your writing back to you &mdash; sentence rhythm, the phrases you lean on, how you open an argument, the typos that are really just your hands moving too fast. Nothing is generated. Nothing is sent anywhere.</p>
   </div>
 
   <svg class="rhythm" id="rhythm" viewBox="0 0 440 46" preserveAspectRatio="none" aria-hidden="true">
@@ -1080,6 +1088,30 @@
 <script>
 "use strict";
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ================= where the server is =================
+   Run locally, the server answers on this same origin, so "/waitlist" is
+   already right and none of this does anything. Put the shared build on a
+   static host and that origin has no server behind it — every one of those
+   paths would fetch the host's 404 page. `build_share.py --api https://...`
+   sets the flag below and re-points them at whichever backend is answering.
+
+   One shim rather than a base prefix at each of the twenty-odd call sites,
+   because that's twenty-odd chances to forget one, and a forgotten one fails
+   only on the deployed copy where nobody is watching the console.
+
+   Requests carry the license and session as headers, never cookies, so this
+   needs ordinary CORS and no credentials — set STYLE_ENGINE_ORIGINS on the
+   backend to the static host's origin. */
+const API_BASE = String(window.STYLE_ENGINE_API || "").replace(/\/+$/, "");
+if (API_BASE) {
+  const direct = window.fetch.bind(window);
+  window.fetch = (input, init) =>
+    direct(typeof input === "string" && input.startsWith("/") ? API_BASE + input : input, init);
+}
+// For links, not fetches: /privacy, /terms and /store are pages the server
+// renders, so on a static host they exist only over at the backend.
+const serverUrl = path => API_BASE + path;
 
 /* ================= ENGINE (ported from features.py / segment.py) ================= */
 const VERDICT = new Set(["yes","no","maybe","sort","kind","it","because","definitely","probably","not","i"]);
@@ -2145,13 +2177,25 @@ function planFor(tier, interval){
 // than no price, and the address is the only thing worth collecting today.
 function renderWaitlist(host, feature, detail){
   const message = (detail && detail.message) || `${feature} isn't open yet.`;
+  waitlistCard(host, {
+    title: `${esc(feature)} &mdash; not open yet`,
+    sub: esc(message),
+    body: `The Style Mirror is free and always will be. ${esc(feature)} runs on a
+      model that costs real money per use, so it's opening to a few people at a time.
+      Leave an address and I'll send you a key.`,
+    opens: esc(feature) + " opens up",
+  });
+}
+
+// The form itself, and the one place that posts it. Two things reach for this:
+// a 402 from a gated feature, and the shared build, which has no gates to hit
+// because it has no paid features in it at all.
+function waitlistCard(host, copy){
   host.innerHTML = `
     <div class="card wl">
-      <h3>${esc(feature)} &mdash; not open yet</h3>
-      <p class="sub">${esc(message)}</p>
-      <p class="wl-body">The Style Mirror is free and always will be. ${esc(feature)} runs on a
-        model that costs real money per use, so it's opening to a few people at a time.
-        Leave an address and I'll send you a key.</p>
+      <h3>${copy.title}</h3>
+      ${copy.sub ? `<p class="sub">${copy.sub}</p>` : ""}
+      <p class="wl-body">${copy.body}</p>
       <div class="wl-form">
         <input id="wlEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
         <input id="wlNote" type="text" maxlength="200" placeholder="What do you write? (optional)">
@@ -2159,8 +2203,8 @@ function renderWaitlist(host, feature, detail){
       </div>
       <p class="wl-count" id="wlCount"></p>
       <p class="wl-count">Your address is used to send you a key and nothing else. For 13 and over.
-        <a href="/privacy" target="_blank" rel="noopener">Privacy</a> &middot;
-        <a href="/terms" target="_blank" rel="noopener">Terms</a></p>
+        <a href="${serverUrl("/privacy")}" target="_blank" rel="noopener">Privacy</a> &middot;
+        <a href="${serverUrl("/terms")}" target="_blank" rel="noopener">Terms</a></p>
     </div>`;
 
   const submit = async () => {
@@ -2177,7 +2221,7 @@ function renderWaitlist(host, feature, detail){
       host.innerHTML = `
         <div class="card wl">
           <h3>You're on the list</h3>
-          <p class="wl-body">I'll email <b>${esc(data.email)}</b> a key when ${esc(feature)} opens up.
+          <p class="wl-body">I'll email <b>${esc(data.email)}</b> a key when ${copy.opens}.
             Nothing else gets sent to you, and the Mirror keeps working in the meantime.</p>
         </div>`;
     } catch (e) {
@@ -2789,7 +2833,15 @@ async function handleFiles(files){
   // Prefer the local backend for .docx/.zip — it runs the full Python engine
   // (dictionary-based misspelling detection, rare-word rate) on the real files.
   // Falls back to in-browser compute, which is all the published demo can do.
-  const forServer = [...files].filter(f => /\.(docx|zip)$/i.test(f.name));
+  //
+  // Never on the shared page, even once it has a backend to reach. That
+  // backend is there to take an address someone types, not the homework of a
+  // stranger who dropped a file on a link a friend sent them. Before --api
+  // existed this was decided by there being no server to answer; leaving it
+  // that way would have made "nothing is sent anywhere" quietly false the
+  // first time the page was deployed with one.
+  const forServer = window.STYLE_ENGINE_SHARE
+    ? [] : [...files].filter(f => /\.(docx|zip)$/i.test(f.name));
   if (forServer.length){
     try {
       const fd = new FormData();
@@ -2926,15 +2978,77 @@ function applyShareMode(){
   // Assignments stays: it's a real checklist now, kept in the visitor's own
   // browser, and it needs nothing behind it. Test Prep and Compose go, because
   // both read or write with the model and a static host has no server to ask.
-  ["prep", "compose", "store"].forEach(name => {
+  ["prep", "compose"].forEach(name => {
     document.querySelector(`.nav button[data-panel="${name}"]`)?.remove();
     document.querySelector(`.panel[data-panel="${name}"]`)?.remove();
   });
-  // No server behind a static host, so there is nothing to sign in to. An
-  // email box that silently fails is worse than no email box.
+  // The shop is the one part that comes back when a backend is answering: its
+  // stock list is served, and every item on it is "soon" anyway, so it reads
+  // as the same waiting list by another route. With nothing answering, the
+  // whole side goes — the *switch* included, because removing only the panel
+  // leaves a Store tab that opens an empty half of the app with no way back.
+  if (!API_BASE){
+    document.querySelector('.nav button[data-panel="store"]')?.remove();
+    document.querySelector('.panel[data-panel="store"]')?.remove();
+    document.querySelector('.sides button[data-side-btn="store"]')?.remove();
+    // A segmented switch with one side left is furniture. Hide it, don't
+    // remove it — showSide() still runs against what's inside.
+    const sides = document.querySelector(".sides");
+    if (sides) sides.hidden = true;
+  }
+  // Nothing to sign in to without a server, and an email box that silently
+  // fails is worse than no email box. It stays gone even with a backend set:
+  // sign-in mails a link, and until a sending domain is verified that link
+  // goes nowhere — which is the same silent failure wearing a login.
   document.querySelector("#acct")?.remove();
+
   const note = document.querySelector(".rail-note");
-  if (note) note.textContent = "Reads your own writing and reports what it finds. Everything happens in this tab — nothing is uploaded, stored, or sent anywhere.";
+  if (note && !API_BASE){
+    // True only while nothing is wired up: with no backend the page really is
+    // the whole program, so there is no privacy page to link and no claim to
+    // qualify.
+    note.textContent = "Reads your own writing and reports what it finds. Everything happens in this tab — nothing is uploaded, stored, or sent anywhere.";
+  } else if (note){
+    // The Mirror still computes in the tab. But the page can now send an
+    // address, so the sentence that said nothing leaves has to stop saying it,
+    // and the two pages that explain what happens to it have to be reachable.
+    note.innerHTML = `Reads your own writing and reports what it finds, in this tab &mdash;
+      your writing is never uploaded. Only an address you type is, and only if you ask for access.<br>
+      <a href="${serverUrl("/privacy")}" target="_blank" rel="noopener">Privacy</a> &middot;
+      <a href="${serverUrl("/terms")}" target="_blank" rel="noopener">Terms</a>`;
+  }
+
+  // The page that spreads is the one that has to be able to ask. Locally the
+  // waitlist appears when a gated feature answers 402 — but the shared build
+  // has no gated features in it to hit, so without this the funnel it was
+  // built for has no mouth.
+  if (!API_BASE) return;
+  mountShareWaitlist();
+  // Still true of their writing — handleFiles() keeps the whole Mirror in the
+  // tab on this build. Only the flat "nothing is sent anywhere" has to go, and
+  // only because the page now has a box someone can put an address in.
+  const hero = document.querySelector("#heroPromise");
+  if (hero) hero.innerHTML = hero.innerHTML.replace(
+    "Nothing is sent anywhere.",
+    "Your writing never leaves this tab.");
+}
+
+// At the end of the Mirror, not above it: the ask comes after the measurement
+// that earns it, caveats and all.
+function mountShareWaitlist(){
+  const panel = document.querySelector('.panel[data-panel="mirror"]');
+  if (!panel) return;
+  const host = document.createElement("div");
+  host.style.marginTop = "24px";
+  panel.appendChild(host);
+  waitlistCard(host, {
+    title: "The rest of it isn't open yet",
+    sub: "This page is the free half, and it always will be.",
+    body: `Drafting in your measured voice, feedback graded against a rubric, and test prep
+      built from your own notes all run on a model that costs real money per use &mdash; so
+      they're opening to a few people at a time. Leave an address and I'll send you a key.`,
+    opens: "the rest opens up",
+  });
 }
 
 /* The back room.
@@ -2965,13 +3079,18 @@ function showKnock(text){
 function openDoor(){
   knock = "";
   showKnock("");
-  if (REDUCED) { location.href = "/store"; return; }
+  // /store is rendered by the server. On a static host with no backend behind
+  // it there is no room to walk into, and sweeping the page aside to land on
+  // the host's 404 is worse than the door simply not being there.
+  if (window.STYLE_ENGINE_SHARE && !API_BASE) return;
+  const room = serverUrl("/store");
+  if (REDUCED) { location.href = room; return; }
   // A rule sweeps the page, the way the ruler edge does under every panel
   // heading, and the door is behind it.
   const wipe = document.createElement("div");
   wipe.className = "door-wipe";
   document.body.appendChild(wipe);
-  setTimeout(() => { location.href = "/store"; }, 520);
+  setTimeout(() => { location.href = room; }, 520);
 }
 
 addEventListener("keydown", e => {

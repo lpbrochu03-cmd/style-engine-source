@@ -56,16 +56,22 @@ held.
 ## Two things you should know before saying yes
 
 **1. The app stores other people's data.** Not much — an email address and the
-writing statistics of whoever signs up — but it's real, it belongs to strangers,
-and it means the site needs a plain-English privacy page saying what's kept and
-how to delete it. There's already a working delete-everything button; the page
-is the part I still owe.
+writing statistics of whoever signs up — but it's real, and it belongs to
+strangers. So there's a plain-English privacy page saying exactly what's kept
+and how to delete it (`PRIVACY.md`, and it's linked from every page that asks
+for an address), and a delete-everything button that works.
+
+Worth knowing what *isn't* stored: nobody's actual writing. The measuring runs
+in their own browser tab, and on the copy of the page I'd put on the public web
+a dropped document never gets uploaded at all. What reaches the server is
+numbers and an email address.
 
 **2. It's aimed at students, so age matters.** In the US, collecting personal
 information from children under 13 triggers a separate law (COPPA) with real
 obligations. The standard answer, which every service does, is to state that
-the service is for 13 and over and not knowingly sign up anyone younger. That
-goes in the terms before we take a single payment.
+the service is for 13 and over and not knowingly sign up anyone younger. That's
+written into the terms (`TERMS.md`) and printed under every box that asks for
+an email, and it's there before we take a single payment.
 
 I'd rather you hear both of those from me now than find out later.
 
@@ -73,9 +79,13 @@ I'd rather you hear both of those from me now than find out later.
 
 ## What I've already done
 
-- The software is finished and tested — 194 automated tests, all passing.
+- The software is finished and tested — 270 automated tests, all passing.
 - Payments are fully built and working in Stripe's **test mode**, so switching
   to live is pasting in keys, not writing code.
+- The privacy page and the terms are written, not planned.
+- Until there's an account, the app doesn't pretend to sell anything: it asks
+  people for their email and tells them it isn't open yet. Nothing quotes a
+  price it can't take.
 - I can sell to the first few people **without any of this**, by hand. This
   account is what makes it automatic, not what makes it possible.
 

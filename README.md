@@ -18,6 +18,36 @@ It drops Test Prep and Compose, which both need a server holding a Claude API
 key. The Mirror, Draft Feedback and Assignments all run in the browser, so the
 shared build is exactly the parts that work with nothing behind them.
 
+### Putting the free half somewhere public
+
+The shared page is the thing that spreads, so it's the thing that has to be
+able to ask. `--api` points it at a backend and it grows a waiting list under
+the Mirror, the shop, and the Privacy and Terms links that asking for an
+address obliges:
+
+```
+python build_share.py docs --api https://your-backend.example.com
+```
+
+Two settings on that backend, or the browser blocks every call before it
+leaves the page:
+
+```
+STYLE_ENGINE_ORIGINS=https://you.github.io      # exactly where the page is served from
+STYLE_ENGINE_WAITLIST=1                         # while there's no live Stripe
+```
+
+**What still never leaves the tab: their writing.** Locally, dropping a `.docx`
+uploads it, because the Python engine reads it better than the browser can. The
+shared build never does that, backend or not — a stranger who opened a link a
+friend sent them didn't come to hand their schoolwork to a server. So the
+Mirror computes in the page, and the only thing the backend ever receives from
+the shared build is an address someone typed into the box on purpose.
+
+Without `--api` the page sends nothing and asks for nothing, which is the right
+build to hand someone directly. There's no half state: a form with nowhere to
+post is worse than no form, so it simply isn't rendered.
+
 ## Front door — works on anyone's export, no account
 
 ```
@@ -233,17 +263,30 @@ voice outright.
 
 - Recency weighting (exponential decay, ~120-day half-life) once samples carry
   timestamps — Drive export loses them, the Classroom API keeps them
-- Assignments lives in one browser's localStorage. Moving it to the profile
-  store would make it follow a license across devices; nothing else needs to
-  change for that.
+- Phonetic typo matching (Metaphone), so `aclolol` → `alcohol` stops falling
+  into the unclassified bucket
+- POS metrics — adjective density, adverb density, passive-voice rate. Needs
+  spaCy and a 50MB model; nothing above depends on it.
+- **A host for the backend.** The static half goes anywhere free; the waiting
+  list, the shop and the license emails all need a server that stays up, and
+  `STYLE_ENGINE_DATA_DIR` already exists so the databases can live on a disk
+  that survives a deploy.
 - Before real money: the Stripe CLI (`stripe listen`) for an end-to-end webhook
   test, a Resend verified sending domain, and a live Stripe account. See
   `backend/BILLING.md` — the account has to belong to an adult.
+  `STRIPE_API_KEY` isn't in `backend/.env` today, so billing is off and the
+  waitlist is answering in its place — which is the correct state until there
+  is somewhere for the money to land.
 
 Done since: the browser app talks to the backend for profiling, Compose, Draft
 Feedback and Test Prep; profiles are stored per user and offered back on a
 return visit; the server has CORS, rate limits, and license-key email; the
-Mirror draws a writing-over-time series once it holds two or more profiles.
+Mirror draws a writing-over-time series once it holds two or more profiles;
+accounts, a waiting list, promo codes, the shop, Privacy and Terms; and the
+shared build can now point at a backend and collect addresses.
+
+Assignments follows an account across devices when you're signed in, and sits
+in that browser's localStorage when you aren't.
 
 **No panel is a mock any more.** Assignments is a checklist you type into, kept
 in your own browser — it doesn't reach for a school account, because districts

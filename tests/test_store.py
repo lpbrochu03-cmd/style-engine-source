@@ -113,7 +113,8 @@ page = client.get("/").text
 # is that nothing *links* to the back room, not that the word never appears.
 check("nothing on the page links to it", 'href="/store' not in page,
       "the door is meant to be unmarked")
-check("but the keystroke that opens it is there", 'location.href = "/store"' in page)
+check("but the keystroke that opens it is there", 'const room = serverUrl("/store");' in page,
+      "serverUrl, not a bare path — the shared build reaches it at the backend")
 main = client.get("/store/products?shelf=main").json()["products"]
 back = client.get("/store/products?shelf=back").json()["products"]
 check("the two shelves hold different things",
