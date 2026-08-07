@@ -189,5 +189,38 @@ check("plan appears when known", "monthly" in text and "monthly" in html)
 check("no send without an address", emailer.send_license("", "se_abc") is False)
 os.environ.pop("RESEND_API_KEY")
 
+# ------------------------------------------------------- profiles off the wire
+# A profile arrives as JSON from a page that may have measured it in the browser,
+# where several fields the Python engine always fills are absent or null —
+# verdict_first_rate is null for pasted prose, because there are no prompts to
+# measure answer openings against. Every one of these used to 500 /compose.
+sys.path.insert(0, str(BACKEND.parent))
+import compose                                                        # noqa: E402
+import voice_match                                                    # noqa: E402
+
+print("\nprofiles from the browser")
+SHAPES = {
+    "a null metric": {"mean_sentence": 9.5, "verdict_first_rate": None,
+                      "punctuation": {"period": 104.8, "comma": 28.6}},
+    "nothing at all": {},
+    "every field null": {"mean_sentence": None, "stdev_sentence": None, "burstiness": None,
+                         "mean_word_length": None, "punctuation": None, "tics": None,
+                         "samples": None, "verdict_first_rate": None},
+    "malformed tics": {"tics": [{"docs": 3}, "a bare string", None]},
+}
+for label, profile in SHAPES.items():
+    try:
+        compose.build_system_prompt(compose.describe_voice(profile))
+        voice_match.score("Can I move my Saturday shift to Sunday? Owen said he can cover "
+                          "it for me. Let me know if that works.", profile)
+        check(f"{label} builds a prompt instead of crashing", True)
+    except Exception as exc:
+        check(f"{label} builds a prompt instead of crashing ({exc})", False)
+
+check("a null metric reads as absent, not as zero",
+      "state your point" not in compose.describe_voice({"verdict_first_rate": None}))
+check("and a real one is still used",
+      "state your point" in compose.describe_voice({"verdict_first_rate": 24}))
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

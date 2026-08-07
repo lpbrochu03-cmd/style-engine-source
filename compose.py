@@ -59,11 +59,31 @@ PROMPT_SHAPED = re.compile(
 
 
 def own_phrases(p: dict, limit: int = 5) -> list[str]:
-    return [
-        t["phrase"]
-        for t in p.get("tics", [])
-        if not PROMPT_SHAPED.match(t["phrase"])
-    ][:limit]
+    """Recurring phrases, minus the ones that are really a teacher's prompt.
+
+    Tolerant of a row without a phrase: this list arrives over HTTP from a page
+    that may have computed it in the browser, and one malformed entry should
+    cost that entry, not the whole draft.
+    """
+    phrases = []
+    for t in p.get("tics") or []:
+        phrase = t.get("phrase") if isinstance(t, dict) else t
+        if phrase and not PROMPT_SHAPED.match(phrase):
+            phrases.append(phrase)
+    return phrases[:limit]
+
+
+def num(p: dict, key: str, default: float = 0.0) -> float:
+    """A measurement, or the default when there isn't one.
+
+    `p.get(key, 0)` is not enough: the browser sends the key with a null when a
+    metric couldn't be computed — `verdict_first_rate` is null for pasted prose,
+    because there are no prompts to measure answer openings against. Comparing
+    that null to a number is a 500 on the endpoint, which is what a profile
+    measured in the page used to do to Compose.
+    """
+    value = p.get(key)
+    return default if value is None else value
 
 
 def describe_voice(p: dict) -> str:
@@ -72,6 +92,10 @@ def describe_voice(p: dict) -> str:
     Concrete over vague: a target number the model can aim at beats an adjective
     it has to interpret, and voice_match.py scores the result against the same
     numbers, so instruction and check agree.
+
+    Every field here is optional. A profile computed in the browser carries
+    fewer of them than one built by the Python engine, and the difference has to
+    be fewer instructions, never an error.
     """
     lines = []
 
@@ -90,7 +114,7 @@ def describe_voice(p: dict) -> str:
         )
         lines.append(line)
 
-    if p.get("verdict_first_rate", 0) >= 15:
+    if num(p, "verdict_first_rate") >= 15:
         lines.append(
             "- You state your point or answer first, then explain it. "
             "Lead with the ask or the conclusion."
@@ -124,11 +148,11 @@ def describe_voice(p: dict) -> str:
     # An absent mark means the writer effectively never uses it: build_profile
     # drops anything under 0.4 per 1,000 words. Defaulting a missing key to
     # "unknown" skipped this instruction for exactly the writers it describes.
-    punct = p.get("punctuation", {})
+    punct = p.get("punctuation") or {}
     never = [
         label
         for mark, label in (("semicolon", "semicolons"), ("exclamation", "exclamation points"), ("dash", "em dashes"))
-        if punct.get(mark, 0.0) < 1.0
+        if num(punct, mark) < 1.0
     ]
     if never:
         lines.append(f"- You almost never use {', '.join(never)}. Don't add them.")
