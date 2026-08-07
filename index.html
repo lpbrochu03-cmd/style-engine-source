@@ -545,38 +545,138 @@
   .sides button:hover { color: var(--ink); }
   .sides button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 
-  /* Store: the code goes top left, next to the stock rather than above it, so
-     the first thing in the corner is the thing most people arrive holding. */
-  .store-cols { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 40px; align-items: start; }
-  .store-cols .redeem-col { position: sticky; top: 28px; }
-  .store-cols .card { border-top: 0; padding-top: 0; }
-  .redeem-col .wl-form { flex-direction: column; }
-  .redeem-col .wl-form input, .redeem-col .wl-form .btn { flex: 1 1 auto; width: 100%; }
-  @media (max-width: 780px) {
-    .store-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    .store-cols .redeem-col { position: static; }
-  }
+  /* ============ the shop ============
+     The Service side is paper: ruled, never boxed, no shadow, on the stated
+     grounds that "a shadow says this object is above the page, and a
+     measurement isn't an object."
 
-  /* store rows, in the app's own ruled language */
-  .st-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 24px; align-items: start; }
-  .st-name { font-size: 16px; color: var(--ink); text-transform: none; letter-spacing: -.02em; margin: 2px 0 0; }
+     A product is. It's a thing you take away, and the app already decided what
+     money looks like here — .pricing is a deep --pay slab with light ink, the
+     one serif in the whole page, and a gold flag. That was built for a single
+     card inside a paywall. The shop is the same object grown into a room, so
+     crossing from Service to Store feels like turning from your own desk to a
+     counter, rather than reading a fifth panel of the same document.
+
+     Nothing new is invented and no colour is hardcoded past the ink: the field
+     is the palette's own --pay, so all five palettes and both modes come along
+     for free. The token names are .pricing's on purpose — two objects made of
+     the same material shouldn't be able to drift apart. */
+  .shop {
+    --shop-ink: #f0f4ea; --shop-ink-2: rgba(240,244,234,.72);
+    --shop-line: rgba(240,244,234,.17); --shop-flag: #d8ab54;
+    position: relative; overflow: hidden;
+    background: var(--pay); color: var(--shop-ink);
+    border-radius: 14px; padding: 30px 32px 26px; box-shadow: var(--shadow-lg);
+  }
+  /* On a dark theme the page is already near-black, so the slab needs an edge
+     to hold its shape — the same fix .pricing needs, for the same reason. */
+  :root[data-theme="dark"] .shop { border: 1px solid var(--accent-soft); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .shop { border: 1px solid var(--accent-soft); }
+  }
+  /* The ruler edge every panel header carries, in the slab's own ink. */
+  .shop::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
+    background: repeating-linear-gradient(to right, var(--shop-line) 0 1px, transparent 1px 11px);
+  }
+  .shop-head { display: flex; align-items: flex-start; justify-content: space-between;
+               gap: 20px; flex-wrap: wrap; padding-bottom: 20px; }
+  .shop-eyebrow { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--shop-ink-2); }
+  /* The serif that .pricing reserved for talking about money, promoted to the
+     room where all of it is talked about. */
+  .shop-head h2 { margin: 7px 0 0; font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-size: 27px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; color: var(--shop-ink); }
+  .shop-head p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--shop-ink-2); max-width: 46ch; }
+  .shop-state { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .12em; color: var(--shop-flag);
+    border: 1px solid var(--shop-line); border-radius: 999px; padding: 5px 11px; flex: none; }
+
+  /* The counter is on the left, because a code in hand is what most people
+     arrive holding, and it stays put while the stock scrolls past it. */
+  .shop-cols { display: grid; grid-template-columns: minmax(215px, 275px) minmax(0, 1fr);
+               gap: 38px; align-items: start; }
+  .shop-aside { position: sticky; top: 28px; }
+  .desk { background: rgba(240,244,234,.055); border: 1px solid var(--shop-line);
+          border-radius: 10px; padding: 19px 19px 17px; }
+  .desk h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+             color: var(--shop-ink-2); margin: 0; }
+  .desk p.sub { margin: 9px 0 14px; font-size: 13px; line-height: 1.5; color: var(--shop-ink-2); }
+  .desk .wl-form { display: flex; flex-direction: column; gap: 8px; }
+  /* Scoped past `.wl-form input`, which is declared later in this sheet and
+     would otherwise win on equal specificity. Its `flex: 1 1 220px` is sized
+     for a row; in a column that 220px is a *height*, and three fields become
+     three tall white slabs. Reset the flex, don't just restyle the surface. */
+  .desk .wl-form input, .desk .wl-form .btn { flex: 0 0 auto; width: 100%; }
+  .desk .wl-form input {
+    border: 1px solid var(--shop-line); border-radius: 6px;
+    background: rgba(10,12,8,.24); color: var(--shop-ink); padding: 10px 12px; font: inherit; font-size: 14px;
+  }
+  .desk .wl-form input::placeholder { color: var(--shop-ink-2); opacity: .65; }
+  .desk .wl-form input:focus { outline: none; border-color: var(--shop-flag); }
+  .desk .wl-form .btn { border-radius: 6px; border: 1px solid var(--shop-line);
+               background: rgba(240,244,234,.1); color: var(--shop-ink); }
+  .desk .wl-form .btn:hover { background: rgba(240,244,234,.17); border-color: var(--shop-ink-2); }
+  .desk .wl-form .btn.primary { background: var(--shop-flag); border-color: var(--shop-flag);
+               color: #241a06; font-weight: 600; }
+  .desk .wl-form .btn.primary:hover { opacity: .9; }
+  .desk .wl-count, .desk .note { color: var(--shop-ink-2); font-size: 12px; margin: 10px 0 0; }
+  .desk .st-key { background: rgba(10,12,8,.3); color: var(--shop-ink); }
+  .counter-note { margin: 20px 0 0; padding-left: 1px; }
+  .counter-note dt { font-family: ui-monospace, Consolas, monospace; font-size: 10px;
+    text-transform: uppercase; letter-spacing: .14em; color: var(--shop-flag); margin-top: 14px; }
+  .counter-note dt:first-child { margin-top: 0; }
+  .counter-note dd { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--shop-ink-2); }
+
+  /* The stock, as a price list.
+     Signature: the dot leader. It's the vernacular of a printed catalogue or a
+     menu — and it's the same repeating-linear-gradient the ruler edge is made
+     of, so the shop borrows the app's own device rather than importing one. */
+  .lot { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 20px;
+         padding: 22px 0; border-top: 1px solid var(--shop-line); }
+  .lot:first-child { border-top: 0; padding-top: 4px; }
+  .lot-code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+              color: var(--shop-ink-2); padding-top: 6px; letter-spacing: .04em; }
+  .lot-line { display: flex; align-items: baseline; gap: 10px; }
+  .lot-name { font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    font-size: 19px; font-weight: 500; letter-spacing: -.01em; color: var(--shop-ink);
+    text-transform: none; margin: 0; flex: 0 1 auto; }
+  .lot-leader { flex: 1 1 auto; min-width: 18px; height: 3px; align-self: flex-end; margin-bottom: 5px;
+    background: repeating-linear-gradient(to right, var(--shop-line) 0 2px, transparent 2px 7px); }
+  .lot-price { font-family: ui-monospace, Consolas, monospace; font-size: 19px;
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--shop-ink); flex: none; }
+  .lot-blurb { color: var(--shop-ink-2); font-size: 14px; line-height: 1.55; margin: 9px 0 0; max-width: 58ch; }
+  .lot-detail { color: var(--shop-ink-2); opacity: .78; font-size: 12.5px; line-height: 1.55;
+                margin: 7px 0 0; max-width: 58ch; }
+  .lot-foot { display: flex; align-items: center; justify-content: space-between;
+              gap: 16px; flex-wrap: wrap; margin-top: 13px; }
   .kind { font-family: ui-monospace, Consolas, monospace; font-size: 10px; text-transform: uppercase;
-          letter-spacing: .14em; color: var(--ink-3); }
-  .st-blurb { color: var(--ink-2); font-size: 14.5px; margin: 8px 0 0; max-width: 56ch; }
-  .st-detail { color: var(--ink-3); font-size: 13px; margin: 6px 0 0; max-width: 56ch; }
-  .st-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; text-align: right; }
-  .st-price { font-family: ui-monospace, Consolas, monospace; font-size: 20px;
-              font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+          letter-spacing: .14em; color: var(--shop-ink-2); }
   .st-soon { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
-             text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+             text-transform: uppercase; letter-spacing: .12em; color: var(--shop-ink-2); }
   .st-key { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: var(--surface-2);
             padding: 12px 14px; word-break: break-all; user-select: all; margin: 12px 0 10px; }
+  .shop .tag { color: var(--shop-ink-2); border-color: var(--shop-line); }
+  .shop .btn { border-color: var(--shop-line); background: transparent; color: var(--shop-ink); }
+  .shop .btn:hover { border-color: var(--shop-flag); color: var(--shop-flag); }
+  .shop .btn.primary { background: var(--shop-flag); border-color: var(--shop-flag); color: #241a06; }
   .tag { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--ink-3);
          border: 1px solid var(--line); padding: 3px 7px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .shop-foot { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--shop-line);
+               color: var(--shop-ink-2); font-size: 12.5px; line-height: 1.55; max-width: 68ch; }
+
+  @media (max-width: 860px) {
+    .shop { padding: 24px 20px 20px; }
+    .shop-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+    .shop-aside { position: static; }
+  }
   @media (max-width: 620px) {
-    .st-item { grid-template-columns: minmax(0,1fr); }
-    .st-right { align-items: flex-start; text-align: left; }
+    .lot { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .lot-code { padding-top: 0; }
+    /* A leader that has to wrap stops being one. */
+    .lot-line { flex-wrap: wrap; }
+    .lot-leader { display: none; }
   }
 
   /* the ask-for-access wall */
@@ -983,28 +1083,51 @@
       <div id="tpResult"></div>
     </section>
 
-    <!-- STORE (the one with a sign on the door) -->
+    <!-- STORE (the one with a sign on the door).
+         No .head here, deliberately: the ruled header is the Service side's
+         furniture, and this side is a different material. -->
     <section class="panel" data-panel="store">
-      <div class="head"><h2>Store</h2><p>Style Engine, and the things around it</p>
-        <span class="provenance" id="storeProv"><b>Open</b> &mdash; nothing is buyable yet</span></div>
-
-      <div class="store-cols">
-        <div class="redeem-col">
-          <div class="card">
-            <h3>Got a code?</h3>
-            <p class="sub">Redeem it and the key is yours straight away &mdash; no card, no account.</p>
-            <div class="wl-form">
-              <input id="stCode" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:uppercase; letter-spacing:.12em; font-family:ui-monospace,Consolas,monospace;">
-              <input id="stEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-              <button class="btn primary" id="stRedeem">Redeem</button>
-            </div>
-            <p class="wl-count" id="stNote"></p>
-            <div id="stKey"></div>
+      <div class="shop">
+        <div class="shop-head">
+          <div>
+            <p class="shop-eyebrow">Style Engine</p>
+            <h2>Store</h2>
+            <p id="shopTagline">Style Engine, and the things around it.</p>
           </div>
+          <span class="shop-state" id="storeProv">Open &mdash; nothing buyable yet</span>
         </div>
-        <div>
-          <div id="storeStock"></div>
-          <p class="footnote" id="storeFoot"></p>
+
+        <div class="shop-cols">
+          <!-- Top left, and it stays there. A code in hand is what most people
+               arrive holding, so it's the first thing in the corner they read
+               from — not a box below the stock they have to scroll back up to. -->
+          <div class="shop-aside">
+            <div class="desk">
+              <h3>Got a code?</h3>
+              <p class="sub">Redeem it and the key is yours straight away &mdash; no card, no account.</p>
+              <div class="wl-form">
+                <input id="stCode" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:uppercase; letter-spacing:.12em; font-family:ui-monospace,Consolas,monospace;">
+                <input id="stEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+                <button class="btn primary" id="stRedeem">Redeem</button>
+              </div>
+              <p class="wl-count" id="stNote"></p>
+              <div id="stKey"></div>
+            </div>
+            <!-- What happens after you pay belongs at the counter, where you'd
+                 ask it, rather than in a footnote under the last shelf. -->
+            <dl class="counter-note">
+              <dt>Digital</dt>
+              <dd>A license key or a download link, by email, straight away.</dd>
+              <dt>Merch</dt>
+              <dd>Printed and shipped by a print-on-demand service. I never handle the stock.</dd>
+              <dt>Refunds</dt>
+              <dd>Ask and you get one. These are files &mdash; I can't take them back, and I'd rather you didn't keep something you don't want.</dd>
+            </dl>
+          </div>
+          <div>
+            <div id="storeStock"></div>
+            <p class="shop-foot" id="storeFoot"></p>
+          </div>
         </div>
       </div>
     </section>
@@ -1598,25 +1721,38 @@ async function loadStore(){
   const products = data.products || [];
   const tally = document.querySelector('.nav button[data-panel="store"] .tally');
   if (tally) tally.textContent = products.length ? String(products.length) : "";
+  const shop = data.shop || {};
+  if (shop.tagline) $("#shopTagline").textContent = shop.tagline;
 
-  host.innerHTML = products.map(p => {
+  host.innerHTML = products.map((p, i) => {
     const buy = p.status === "live" && p.url
       ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
       : `<span class="st-soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;
-    return `<div class="card st-item">
-      <div>
+    // Written down in store.json, not counted here. Numbering by position
+    // meant moving a product renumbered the shelf under it.
+    const code = p.code || String(i + 1).padStart(2, "0");
+    return `<article class="lot">
+      <div class="lot-code">${esc(code)}</div>
+      <div class="lot-body">
         <span class="kind">${esc(KINDS[p.kind] || p.kind || "")}</span>
-        <h3 class="st-name">${esc(p.name)}</h3>
-        <p class="st-blurb">${esc(p.blurb || "")}</p>
-        ${p.detail ? `<p class="st-detail">${esc(p.detail)}</p>` : ""}
-        ${(p.tags||[]).length ? `<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        <div class="lot-line">
+          <h3 class="lot-name">${esc(p.name)}</h3>
+          <span class="lot-leader" aria-hidden="true"></span>
+          <span class="lot-price">${esc(priceOf(p.price, p.currency))}</span>
+        </div>
+        <p class="lot-blurb">${esc(p.blurb || "")}</p>
+        ${p.detail ? `<p class="lot-detail">${esc(p.detail)}</p>` : ""}
+        <div class="lot-foot">
+          ${(p.tags||[]).length ? `<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>` : "<span></span>"}
+          ${buy}
+        </div>
       </div>
-      <div class="st-right"><span class="st-price">${esc(priceOf(p.price, p.currency))}</span>${buy}</div>
-    </div>`;
+    </article>`;
   }).join("");
 
+  const soon = products.filter(p => p.status !== "live").length;
   $("#storeFoot").textContent = products.length
-    ? "Prices are what these will cost. Nothing here can be bought until the payment side is set up — a code still works, and the Style Mirror is free regardless."
+    ? `${products.length} things listed, ${soon} not buyable yet — prices are what they'll cost, and there's no payment account behind this shop until an adult owns one. A code still works, and the Style Mirror is free regardless.`
     : "Nothing on this shelf yet.";
 }
 

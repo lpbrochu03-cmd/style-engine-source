@@ -4,6 +4,7 @@ The codes are the part that matters: they hand out real access with no payment
 account behind them, which makes them both the only marketing lever available
 before launch and the only thing on this server that a stranger can guess.
 """
+import json
 import os
 import sys
 import tempfile
@@ -129,6 +130,44 @@ check("every item has what the page needs to draw it",
       r.json()["products"])
 check("hidden items stay out of it",
       all(p.get("status") != "hidden" for p in r.json()["products"]))
+
+print("\nstock codes")
+everything = json.loads((ROOT / "store.json").read_text(encoding="utf-8"))["products"]
+codes = [p.get("code") for p in everything]
+check("every product carries one", all(codes), codes)
+check("and no two share it", len(set(codes)) == len(codes), codes)
+# The point of writing them down. Both pages used to build the number from the
+# row's position, so moving one product renumbered every product under it — and
+# a stock code that changes when you reorder the file isn't a stock code.
+for name, page_src in (("the app", page), ("the back room", client.get("/store").text)):
+    check(f"{name} reads the code rather than counting rows",
+          "p.code" in page_src,
+          "position-derived numbering renumbers the shelf when you reorder")
+
+print("\nthe shelf a stranger sees")
+check("has more than one thing on it", len(main) >= 4,
+      [p["id"] for p in main])
+check("including things that aren't Style Engine",
+      any(p["id"] != "style-engine-pro" for p in main))
+# Listing something unbuilt is the part a buyer remembers, so the digital
+# shelf is checked against files that actually exist on this machine.
+built = {
+    "nova-hud": ROOT.parent / "launchkit" / "product" / "nova-hud.html",
+    "window-estimator": ROOT.parent / "launchkit" / "bids" / "window-estimator" / "window-estimator.html",
+    "trend-dashboard": ROOT.parent / "launchkit" / "bids" / "portfolio-trend-dashboard" / "index.html",
+}
+for pid, path in built.items():
+    listed = any(p["id"] == pid for p in everything)
+    check(f"{pid} is listed and its file is on disk", listed and path.exists(),
+          {"listed": listed, "file": str(path), "exists": path.exists()})
+
+print("\nthe counter")
+check("the app puts the code box in the aside, before the stock",
+      page.index('class="shop-aside"') < page.index('id="storeStock"'),
+      "top left is the whole point — it's what people arrive holding")
+check("and the shop is its own material, not another ruled panel",
+      'class="shop"' in page and 'background: var(--pay)' in page,
+      "the Store side has to be tellable from the Service side at a glance")
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

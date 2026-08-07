@@ -115,10 +115,24 @@
     background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 11px);
     border-bottom: 1px solid var(--ink-3); }
 
-  /* Redemption slip. Sits above the stock because a code in hand is the reason
-     most people are on this page at all. */
-  .slip { border-bottom: 1px solid var(--line); padding: 22px 0 26px; }
+  /* The counter, and the stock beside it. The slip used to run full width
+     above the shelf, which meant the moment you scrolled to read what was for
+     sale, the box you came here to use was gone. Top left and sticky: a code
+     in hand is the reason most people are on this page at all, so it's the
+     first thing in the corner and it stays there. */
+  .room { display: grid; grid-template-columns: minmax(210px, 268px) minmax(0, 1fr);
+          gap: 40px; align-items: start; margin-top: 26px; }
+  .counter { position: sticky; top: 28px; }
+  .slip { border: 1px solid var(--line); border-radius: 10px; padding: 19px; background: var(--surface); }
   .slip h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .slip p { margin: 8px 0 13px; font-size: 13px; }
+  .slip .row-form { flex-direction: column; gap: 8px; }
+  /* The widths that made a single row are wrong in a column. */
+  .slip #code, .slip #email, .slip .btn { flex: 1 1 auto; width: 100%; min-width: 0; }
+  @media (max-width: 820px) {
+    .room { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+    .counter { position: static; }
+  }
   .slip p { color: var(--ink-2); font-size: 14px; margin: 6px 0 14px; max-width: 60ch; }
   .row-form { display: flex; flex-wrap: wrap; gap: 8px; }
   input[type=text], input[type=email] {
@@ -186,22 +200,27 @@
   </div>
   <div class="rule"></div>
 
-  <section class="slip">
-    <h2>Got a code?</h2>
-    <p>Redeem it here and the key lands in your inbox &mdash; and on this page, in case you
-      close the tab. No card, no account.</p>
-    <div class="row-form">
-      <input id="code" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false">
-      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-      <button class="btn primary" id="redeem">Redeem</button>
+  <div class="room">
+    <aside class="counter">
+      <section class="slip">
+        <h2>Got a code?</h2>
+        <p>Redeem it here and the key lands in your inbox &mdash; and on this page, in case you
+          close the tab. No card, no account.</p>
+        <div class="row-form">
+          <input id="code" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false">
+          <input id="email" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+          <button class="btn primary" id="redeem">Redeem</button>
+        </div>
+        <p class="note" id="codeNote"></p>
+        <div id="codeOut"></div>
+      </section>
+    </aside>
+
+    <div>
+      <section class="stock" id="stock"></section>
+      <p class="foot" id="foot"></p>
     </div>
-    <p class="note" id="codeNote"></p>
-    <div id="codeOut"></div>
-  </section>
-
-  <section class="stock" id="stock"></section>
-
-  <p class="foot" id="foot"></p>
+  </div>
 </div>
 
 <script>
@@ -244,8 +263,11 @@ async function load(){
 
   $("#stock").innerHTML = products.map((p, i) => {
     // A catalogue number, because a stock list has one and because it gives you
-    // something to say on the phone that isn't the whole product name.
-    const cat = "SE-" + String(i + 1).padStart(2, "0");
+    // something to say on the phone that isn't the whole product name. It's
+    // written down in store.json rather than counted from position here —
+    // numbering the rows by where they sat in the file meant that moving one
+    // product silently renumbered every product under it.
+    const cat = p.code || "SE-" + String(i + 1).padStart(2, "0");
     const buy = p.status === "live" && p.url
       ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
       : `<span class="soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;

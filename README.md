@@ -154,6 +154,32 @@ the feature *before* it checks that you've paid. A server with no Claude key
 says "this isn't set up" to everyone rather than quoting a price for something
 that would have failed after the payment.
 
+## The shop
+
+`store.json` is the entire catalogue — no database, no admin screen, and the
+whole stock list readable in one file and in git. Edit it, reload the page,
+done.
+
+| Field | Means |
+| --- | --- |
+| `shelf` | `main` is the Store tab in the app. `back` is the room you reach by typing `s.store`, and holds what's sold nowhere else. |
+| `status` | `live` is buyable, `soon` shows the price with no button, `hidden` never renders. |
+| `kind` | `digital` delivers by key or link. `merch` is printed by someone else and links out to them. |
+| `code` | The stock number, **written down rather than counted.** Both pages used to derive it from the row's position, so moving one product silently renumbered every product beneath it. Give a new product the next free number and never reuse a retired one. |
+
+Nothing listed as `digital` should be something you haven't built. An empty
+shelf is honest; a shelf of things that don't exist is the part a buyer
+remembers, and `tests/test_store.py` checks each one against a file on disk.
+
+**Why the Store looks nothing like the rest of the app.** Every panel on the
+Service side is ruled and unboxed, on the stated grounds that a shadow claims
+an object is above the page and a measurement isn't an object. A product is —
+it's a thing you take away. So the shop is the `.pricing` slab grown into a
+room: the palette's own `--pay` field, the one serif in the app, a gold flag,
+and prices set as a price list with dot leaders. It's built from the palette
+variables, so all five palettes and both modes come along without a second
+theme to maintain.
+
 ## Text demo (the validated corpus)
 
 ```
