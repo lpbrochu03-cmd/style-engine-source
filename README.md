@@ -111,6 +111,22 @@ same thing in JSON. Three settings decide it, all read from `backend/.env`:
 | `STYLE_ENGINE_ENV_FILE` | Which env file to read. Set it empty to read none — that's how the tests keep a real key off the network. |
 | `RESEND_API_KEY` | Sign-in links and license emails. Without a verified sending domain, set `STYLE_ENGINE_DEV_LINKS=1` and the link comes back in the response instead. |
 
+## Light and dark
+
+**Dark is the default**, and it's a decision rather than a fallback. Every
+palette here was drawn as a real surface, and the dark sets aren't inverted
+afterthoughts — they're the cyanotype, the press plate, the unlit drafting
+table. Following the OS would show most first-time visitors the daylight set,
+which isn't the face this should open with.
+
+The reader still decides. The toggle writes `data-theme` to localStorage and
+that beats everything, on that device, permanently. What's gone is the OS
+deciding quietly for someone who never asked.
+
+`color-scheme` is declared alongside it, which is what makes the browser's own
+furniture — scrollbars, the date picker, the list a `<select>` drops down —
+come out dark too. It's the one part of a dark theme you can't style around.
+
 ## Accounts
 
 Signing in is optional. Without it, work is filed under a random id the browser

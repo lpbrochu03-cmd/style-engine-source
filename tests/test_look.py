@@ -1,0 +1,85 @@
+"""The look, in the places it has silently broken before.
+
+None of this is taste. Every check below is a defect that shipped and stayed
+shipped, because a page that renders *something* looks fine until you compare
+it to what it was supposed to render — an empty box is still a box.
+
+Run against the source rather than a browser: these are all questions about
+what the stylesheet says, and the answers don't need a rendering engine.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = (ROOT / "index.html").read_text(encoding="utf-8")
+SHOP = (ROOT / "store.html").read_text(encoding="utf-8")
+
+ok, fail = 0, 0
+
+
+def check(label, cond, detail=""):
+    global ok, fail
+    if cond:
+        ok += 1
+        print(f"  PASS  {label}")
+    else:
+        fail += 1
+        print(f"  FAIL  {label}  {detail}")
+
+
+print("\ndark is the default, not the fallback")
+for name, src in (("the app", APP), ("the back room", SHOP)):
+    root = src.split(":root {", 1)[1].split("}", 1)[0]
+    check(f"{name}: bare :root resolves to the dark set",
+          "--d-ground" in root and "--l-ground" not in root, root.strip()[:120])
+    check(f"{name}: daylight needs an explicit choice",
+          ':root[data-theme="light"]' in src)
+check("nothing quietly follows the OS any more",
+      "prefers-color-scheme" not in APP and "prefers-color-scheme" not in SHOP,
+      "the toggle is the only thing that decides now")
+check("the toggle still has two states and no third",
+      'const next = darkNow() ? "light" : "dark";' in APP)
+
+print("\nthe browser's own furniture")
+# The one part of a dark theme you cannot style around: scrollbars, the date
+# picker, the list a <select> drops down. Without this they render light on a
+# black page.
+check("color-scheme is declared dark", "color-scheme: dark;" in APP)
+check("and flips with the theme", "color-scheme: light;" in APP)
+
+print("\nlinks are given a colour")
+# They never were. On the daylight palettes browser-default blue was merely
+# off-key; on a near-black ground #0000EE is about 1.6:1, under half legible.
+check("the app styles anchors", "\n  a { color: var(--accent)" in APP,
+      "unstyled links fall back to #0000EE")
+check("the back room already did", "a { color: var(--accent); }" in SHOP)
+
+print("\none class, one component")
+# `.chip` was the palette swatch *and* the phrase pill, three hundred lines
+# apart. The later rule won every shared property, and the swatch's colour
+# bands collapsed to zero width — five palettes, five empty boxes.
+check("the palette swatch keeps its own name",
+      APP.count("  .chip {") == 1, "two components sharing a selector")
+check("the phrase pill has a different one",
+      "  .phrase {" in APP and 'class="phrase"' in APP)
+check("and nothing renders a bare .chip but the picker",
+      APP.count('class="chip"') == 1,
+      "the picker builds its own; anything else is the old collision back")
+check("the swatch's bands are still unpadded",
+      "width: 30px; height: 34px; padding: 0;" in APP,
+      "padding on a 30px swatch is what crushed the bands")
+
+print("\nreadings stay next to their labels")
+check("the readout column is capped",
+      "max-width: 52ch;" in APP.split(".tiles {", 1)[1].split("}", 1)[0],
+      "full-bleed put the label and its number 900px apart")
+
+print("\nthe rail lying down")
+# A flex row stretches its children to the tallest, and the tallest was the
+# whole sign-in form: two buttons became 300px slivers with wrapped labels.
+mobile = APP.split("@media (max-width: 780px) {", 1)[1].split("\n  }", 1)[0]
+check("the row doesn't stretch its buttons", "align-items: center" in mobile, mobile)
+check("and the sign-in form takes its own line", ".acct { flex: 1 0 100%" in mobile, mobile)
+
+print(f"\n{ok} passed, {fail} failed")
+sys.exit(1 if fail else 0)

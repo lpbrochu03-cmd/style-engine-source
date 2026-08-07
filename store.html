@@ -53,19 +53,10 @@
     --d-ink:#e9edef; --d-ink-2:#adb5b9; --d-ink-3:#788085; --d-line:#2a3034;
     --d-accent:#8fb4c9; --d-accent-soft:#182a34; --d-on-accent:#101315;
   }
+  /* Dark by default, same as the app — the two share a stored theme, so this
+     page has to resolve it the same way or walking through the door changes
+     the lights. */
   :root {
-    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
-    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
-    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
-      --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
-      --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
-    }
-  }
-  :root[data-theme="dark"] {
     --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
     --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
     --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);

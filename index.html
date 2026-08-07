@@ -122,34 +122,25 @@
     --d-clay:#dd8a70;  --d-clay-soft:#2e1a15; --d-pay:#1d3441;
   }
 
-  /* The resolver. Written once; every palette above flows through it. */
+  /* The resolver. Written once; every palette above flows through it.
+
+     Dark is the default, and it is a decision rather than a fallback. This is
+     an instrument you read measurements off, most often at night at a desk,
+     and every palette here was drawn as a real surface — the dark sets aren't
+     an inverted afterthought, they're the cyanotype, the press plate, the
+     unlit drafting table. Following the OS instead would show most visitors
+     the daylight set on a first visit, which is not the face this thing should
+     open with.
+
+     The reader still decides: the toggle writes data-theme and that beats
+     everything below, on this device, forever. What's gone is the OS *quietly*
+     deciding for someone who never asked. */
   :root {
-    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
-    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
-    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
-    --amber: var(--l-amber); --amber-soft: var(--l-amber-soft);
-    --good: var(--l-good); --good-soft: var(--l-good-soft);
-    --clay: var(--l-clay); --clay-soft: var(--l-clay-soft);
-    --data: var(--l-accent); --pay: var(--l-pay);
-    --shadow: 0 1px 0 rgba(25,27,20,.05);
-    --shadow-lg: 0 10px 40px rgba(25,27,20,.16);
-  }
-  /* The OS preference, unless the reader has said otherwise on this device. */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
-      --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
-      --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
-      --amber: var(--d-amber); --amber-soft: var(--d-amber-soft);
-      --good: var(--d-good); --good-soft: var(--d-good-soft);
-      --clay: var(--d-clay); --clay-soft: var(--d-clay-soft);
-      --data: var(--d-accent); --pay: var(--d-pay);
-      --shadow: 0 1px 0 rgba(0,0,0,.4);
-      --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
-    }
-  }
-  /* Said otherwise. Last, so an explicit choice beats the OS either way. */
-  :root[data-theme="dark"] {
+    /* Tells the browser which way round its own furniture goes: the scrollbar,
+       the date picker, the dropdown a <select> opens. Without it they render
+       light on a black page — the one part of a dark theme you can't style
+       your way out of. */
+    color-scheme: dark;
     --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
     --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
     --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
@@ -160,7 +151,9 @@
     --shadow: 0 1px 0 rgba(0,0,0,.4);
     --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
   }
+  /* Asked for. Only an explicit choice turns the lights on. */
   :root[data-theme="light"] {
+    color-scheme: light;
     --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
     --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
     --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
@@ -207,6 +200,13 @@
     font-variant-numeric: tabular-nums;
   }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  /* Links were never given a colour, so every one of them — Privacy, Terms, the
+     sign-in link — rendered in the browser's default blue. On the daylight
+     palettes that was merely off-key; on a near-black ground it's #0000EE at
+     about 1.6:1, which is under half the legible minimum. The accent is the
+     instrument's own mark and already contrasts on every palette. */
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:hover { color: var(--ink); }
   button { font: inherit; }
 
   /* ============ intake overlay ============ */
@@ -427,7 +427,12 @@
      the decimal points line up down the column, and the unit sits after it in
      the same size — the way any instrument prints a reading. A row is a fact;
      a tile is a advertisement for a fact. */
-  .tiles { display: flex; flex-direction: column; }
+  /* Capped, because the argument for rows only holds if you can see the row.
+     Full-bleed on a wide screen put "LEXICAL RANGE" and "77" nine hundred
+     pixels apart, and no amount of aligned decimal points survives that much
+     empty paper between the label and its number. An instrument prints its
+     readings in a narrow column for the same reason. */
+  .tiles { display: flex; flex-direction: column; max-width: 52ch; }
   .tile {
     display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 16px;
     padding: 11px 0; border-bottom: 1px solid var(--line); background: none; border-radius: 0;
@@ -568,12 +573,10 @@
     background: var(--pay); color: var(--shop-ink);
     border-radius: 14px; padding: 30px 32px 26px; box-shadow: var(--shadow-lg);
   }
-  /* On a dark theme the page is already near-black, so the slab needs an edge
-     to hold its shape — the same fix .pricing needs, for the same reason. */
-  :root[data-theme="dark"] .shop { border: 1px solid var(--accent-soft); }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .shop { border: 1px solid var(--accent-soft); }
-  }
+  /* In the dark the page is already near-black, so the slab needs an edge to
+     hold its shape — the same fix .pricing needs, for the same reason. Dark is
+     the default now, so this is "unless the lights were turned on". */
+  :root:not([data-theme="light"]) .shop { border: 1px solid var(--accent-soft); }
   /* The ruler edge every panel header carries, in the slab's own ink. */
   .shop::before {
     content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
@@ -692,9 +695,16 @@
   .wl-form .btn { flex: 0 0 auto; }
   .wl-count { font-size: 12.5px; color: var(--ink-3); margin: 12px 0 0; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
-  .chip { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface-2); border-radius: 5px; padding: 5px 10px; font-size: 13px; }
-  .chip .count { font-size: 11px; color: var(--ink-3); }
+  /* Phrases you reach for. These were also called `.chip`, three hundred lines
+     below the palette swatches and therefore winning every property the two
+     rules shared — the swatches were being given the phrase chip's padding and
+     background, which collapsed their colour bands to zero width. The picker
+     for five hand-drawn palettes was rendering five empty boxes. Two different
+     things, two different names. */
+  .phrases { display: flex; flex-wrap: wrap; gap: 7px; }
+  .phrase { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface-2);
+            border-radius: 5px; padding: 5px 10px; font-size: 13px; }
+  .phrase .count { font-size: 11px; color: var(--ink-3); }
 
   .errlist { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
   .errlist li { display: flex; align-items: baseline; gap: 9px; font-size: 13px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
@@ -820,7 +830,18 @@
     .shell { grid-template-columns: 1fr; }
     .rail { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; }
     .nav { flex-direction: row; flex-wrap: wrap; } .nav .tally { display: none; }
-    .rail-actions { margin-top: 0; flex-direction: row; } .rail-note { display: none; }
+    /* The rail lies down at this width, and .rail-actions turned into a row
+       with it — but a flex row stretches its children to the tallest one, and
+       the tallest one is the whole sign-in block. Two buttons were being pulled
+       into 300px slivers with their labels wrapped down the middle, and the
+       palette swatches stacked into a column beside them.
+       align-items: center stops the stretch; the sign-in block takes a line of
+       its own, because it's a form and not a control. */
+    .rail-actions { margin-top: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .rail-actions .btn { flex: 0 0 auto; }
+    .chips { flex: 0 0 auto; }
+    .acct { flex: 1 0 100%; border-top: 0; padding-top: 0; margin-top: 0; }
+    .rail-note { display: none; }
     .main { padding: 20px 18px 48px; }
     .worklists { grid-template-columns: 1fr; }
   }
@@ -842,12 +863,9 @@
     background: var(--pay-bg); color: var(--pay-ink);
     border-radius: 14px; padding: 24px 26px 20px; box-shadow: var(--shadow-lg);
   }
-  /* On a dark theme the page is already near-black, so the slab needs an edge
-     to hold its shape. The colour itself comes from the palette's --pay. */
-  :root[data-theme="dark"] .pricing { border: 1px solid var(--accent-soft); }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .pricing { border: 1px solid var(--accent-soft); }
-  }
+  /* In the dark the page is already near-black, so the slab needs an edge to
+     hold its shape. The colour itself comes from the palette's --pay. */
+  :root:not([data-theme="light"]) .pricing { border: 1px solid var(--accent-soft); }
   /* The ruler edge from the panel headers, carried onto the slab. */
   .pricing::before {
     content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
@@ -1667,9 +1685,8 @@ const savedPalette = () => { try { return localStorage.getItem(PALETTE_STORE) ||
 // no explicit theme the OS decides, and the chips have to preview the mode the
 // reader is actually in or they're previewing someone else's screen.
 function darkNow(){
-  const set = document.documentElement.getAttribute("data-theme");
-  if (set) return set === "dark";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  // Mirrors the resolver above: dark unless the light theme was asked for.
+  return document.documentElement.getAttribute("data-theme") !== "light";
 }
 
 function renderChips(){
@@ -2656,7 +2673,7 @@ function renderMirror(p, animate){
 
   const tics = p.tics.length ? `
     <div class="card reveal"><h3>Phrases you reach for</h3><p class="sub">counted by how many separate documents each appears in</p>
-      <div class="chips">${p.tics.map(t=>`<span class="chip">${esc(t.phrase)} <span class="count">${t.docs} doc${t.docs>1?"s":""}</span></span>`).join("")}</div></div>` : "";
+      <div class="phrases">${p.tics.map(t=>`<span class="phrase">${esc(t.phrase)} <span class="count">${t.docs} doc${t.docs>1?"s":""}</span></span>`).join("")}</div></div>` : "";
 
   const typos = e.liveLimited
     ? `<div class="card reveal"><h3>Misspellings</h3><p class="sub">needs the full dictionary</p><p class="readout">Live analysis flags transcription slips (left) exactly. Matching typos against the 40,000-word dictionary runs in the Python engine &mdash; drop your file through <span class="mono">ingest.py</span> for that pass.</p></div>`
@@ -3088,9 +3105,9 @@ function wire(){
   showSide("service");
   $("#restart").addEventListener("click", ()=> location.reload());
   $("#themeToggle").addEventListener("click", ()=>{
-    const cur = document.documentElement.getAttribute("data-theme");
-    const next = cur==="dark" ? "light" : cur==="light" ? "dark"
-      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "dark");
+    // One line because there are two states and no third. Unset reads as dark,
+    // so the first click can only be turning the lights on.
+    const next = darkNow() ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     // Remembered now. Reloading and landing back on the theme you just turned
     // off is the sort of small thing that reads as the app not listening.
@@ -3098,10 +3115,6 @@ function wire(){
     renderChips();   // the chips preview the mode you're in
   });
   renderChips();
-  // Following the OS after it changes, but only while no choice has been made.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
-    if (!document.documentElement.getAttribute("data-theme")) renderChips();
-  });
 }
 /* ================= share build =================
    The copy that goes on a static host has no backend behind it. Two panels are
