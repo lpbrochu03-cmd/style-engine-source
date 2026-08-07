@@ -523,7 +523,77 @@ def account_me(x_session: str | None = Header(default=None)):
     """Who this session belongs to, or `{"signed_in": false}`. Never a 401 —
     "nobody is signed in" is the normal state of this app, not an error."""
     who = account_of(x_session)
-    return {"signed_in": bool(who), "account": who}
+    return {
+        "signed_in": bool(who),
+        "account": who,
+        # So the page can offer "change it" rather than "set one" to somebody
+        # who already has one. Never says anything about an account that isn't
+        # this session's.
+        "has_password": bool(who) and accounts.has_password(who["id"]),
+    }
+
+
+class LoginReq(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/account/login")
+def account_login(req: LoginReq, request: Request,
+                  x_license_key: str | None = Header(default=None),
+                  x_client_id: str | None = Header(default=None)):
+    """Email and password to a session.
+
+    One message for every way this can fail — wrong password, no password set,
+    no such account. Distinguishable answers here would turn this into a way to
+    ask whether a given person has an account, which is the same hole
+    /account/signin is careful to avoid.
+
+    Limited per address as well as per caller, because unlike a mailed link a
+    password is something an attacker can sit and guess at.
+    """
+    email = accounts.normalize_email(req.email)
+    if not email:
+        raise HTTPException(400, "Check the email address and password.")
+    enforce("login", request, None, x_client_id)
+    enforce("login", request, None, f"email:{email}")
+
+    result = accounts.sign_in_with_password(email, req.password)
+    if not result:
+        raise HTTPException(400, "Check the email address and password.")
+
+    account = result["account"]
+    # Same as arriving by link: whatever this browser built while signed out
+    # comes with you, rather than appearing to vanish.
+    moved = store.claim(
+        store.owner_id(account_id=account["id"]),
+        store.owner_id(x_license_key, x_client_id),
+    )
+    return {"session": result["session"], "account": account, "claimed_profiles": moved}
+
+
+class PasswordReq(BaseModel):
+    password: str | None = None
+
+
+@app.post("/account/password")
+def account_password(req: PasswordReq, x_session: str | None = Header(default=None)):
+    """Set or clear this account's password. Requires a live session.
+
+    There is no old-password check because there is nothing weaker to bypass:
+    holding the session already proves the address, which is exactly what a
+    reset link proves. Sending null clears it and goes back to link-only.
+    """
+    who = account_of(x_session)
+    if not who:
+        raise HTTPException(401, "Sign in first.")
+    if req.password is None:
+        accounts.clear_password(who["id"])
+        return {"has_password": False}
+    problem = accounts.set_password(who["id"], req.password)
+    if problem:
+        raise HTTPException(400, problem)
+    return {"has_password": True}
 
 
 @app.post("/account/signout")
@@ -1244,7 +1314,9 @@ def page(path: Path) -> FileResponse:
 
 class RedeemReq(BaseModel):
     code: str
-    email: str
+    # Optional: the box in the rail asks for a code and nothing else, and shows
+    # the key on the spot. An address is only needed to *post* the key.
+    email: str | None = None
 
 
 @app.post("/promo/redeem")
@@ -1255,18 +1327,24 @@ def promo_redeem(req: RedeemReq, request: Request, background: BackgroundTasks,
     Rate limited hard: without it, this endpoint is a free oracle for guessing
     codes, and a short code people can type is a short code a script can guess.
     """
-    email = accounts.normalize_email(req.email)
-    if not email:
+    # An address is optional. Given one, the key gets posted and the redemption
+    # is counted against it; without one it's counted against the browser, which
+    # is the same token every other unsigned-in thing here is filed under.
+    email = accounts.normalize_email(req.email) if req.email else None
+    if req.email and not email:
         raise HTTPException(400, "That doesn't look like an email address.")
+    holder = email or (x_client_id or "").strip()
+    if not holder:
+        raise HTTPException(400, "Couldn't tell who's redeeming this. Reload and try again.")
     enforce("promo", request, None, x_client_id)
 
-    row, why = promos.redeem(req.code, email)
+    row, why = promos.redeem(req.code, holder, email)
     if not row:
         raise HTTPException(400, why or "That code didn't work.")
 
     days = max(0, round(((row.get("current_period_end") or 0) - time.time()) / 86400))
     emailed = False
-    if emailer.enabled():
+    if email and emailer.enabled():
         background.add_task(emailer.send_license, email, row["key"], row.get("plan"),
                             f"promo-{row['key']}")
         emailed = True

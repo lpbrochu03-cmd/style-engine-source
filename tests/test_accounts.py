@@ -123,5 +123,77 @@ check("deleting the account reports what went", r.status_code == 200 and r.json(
 check("the session dies with it", client.get("/account", headers={"X-Session": again}).json()["signed_in"] is False)
 check("deleting without a session is refused", client.delete("/account").status_code == 401)
 
+print("\npasswords")
+# The link stays the way in and the way back in; a password is the fast path on
+# top of it. Setting one needs a live session, so the address is already proven
+# and there's no separate reset token to get wrong.
+_, pt = link_for("pw@example.com")
+pw_session = client.post("/account/verify", json={"token": pt}).json()["session"]
+PW = {"X-Session": pw_session}
+
+check("a fresh account has no password",
+      client.get("/account", headers=PW).json()["has_password"] is False)
+check("too short is refused",
+      client.post("/account/password", json={"password": "short"}, headers=PW).status_code == 400)
+check("a famous one is refused",
+      client.post("/account/password", json={"password": "password"}, headers=PW).status_code == 400)
+check("setting one needs a session",
+      client.post("/account/password", json={"password": "a good long one"}).status_code == 401,
+      "an unproven address plus a password is an unrecoverable account")
+check("a real one is accepted",
+      client.post("/account/password", json={"password": "a good long one"}, headers=PW).status_code == 200)
+check("and the account says so",
+      client.get("/account", headers=PW).json()["has_password"] is True)
+
+r = client.post("/account/login", json={"email": "pw@example.com", "password": "a good long one"})
+check("it signs you in", r.status_code == 200 and r.json()["session"], r.text[:160])
+check("onto the right account", r.json()["account"]["email"] == "pw@example.com")
+check("and that session works",
+      client.get("/account", headers={"X-Session": r.json()["session"]}).json()["signed_in"] is True)
+
+wrong = client.post("/account/login", json={"email": "pw@example.com", "password": "not the one"})
+missing = client.post("/account/login", json={"email": "nobody@example.com", "password": "not the one"})
+check("a wrong password is refused", wrong.status_code == 400)
+# Three distinguishable answers would make this a tool for asking whether a
+# given person has an account here — the same hole /account/signin avoids.
+check("and says exactly what an unknown address says",
+      wrong.json()["detail"] == missing.json()["detail"],
+      {"wrong": wrong.json()["detail"], "missing": missing.json()["detail"]})
+# A real account that simply never set one — not a missing account, which would
+# pass this check for the wrong reason.
+_, nt = link_for("linkonly@example.com")
+client.post("/account/verify", json={"token": nt})
+check("an account that never set one can't be logged into",
+      client.post("/account/login",
+                  json={"email": "linkonly@example.com", "password": "anything at all"}).status_code == 400,
+      "link-only is a real state, not an oversight")
+
+print("\nwhat's actually stored")
+
+
+def stored_hash(email):
+    import sqlite3
+    con = sqlite3.connect(accounts.DB_PATH)
+    try:
+        row = con.execute("SELECT password_hash FROM accounts WHERE email = ?", (email,)).fetchone()
+    finally:
+        con.close()
+    return row[0] if row else None
+
+
+row = stored_hash("pw@example.com")
+check("the password isn't", "a good long one" not in str(row))
+check("it's scrypt, with its parameters", str(row).startswith("scrypt$16384$8$1$"), row)
+check("salted — the same password hashes differently each time",
+      accounts.hash_password("a good long one") != accounts.hash_password("a good long one"))
+check("a corrupt hash fails the login rather than the server",
+      accounts.check_password("anything", "not-a-hash") is False)
+
+check("clearing it goes back to link-only",
+      client.post("/account/password", json={"password": None}, headers=PW).json()["has_password"] is False)
+check("and the old password stops working",
+      client.post("/account/login",
+                  json={"email": "pw@example.com", "password": "a good long one"}).status_code == 400)
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

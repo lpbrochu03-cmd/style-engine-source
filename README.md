@@ -133,12 +133,32 @@ Signing in is optional. Without it, work is filed under a random id the browser
 keeps — which is fine until you clear site data or pick up your phone. An
 account fixes that and nothing else.
 
-There are no passwords. You get a one-time link by email, it lasts 20 minutes,
-and clicking it starts a 30-day session. Both tokens are stored only as SHA-256
-hashes, so a copy of `accounts.db` can't be replayed as a login. Signing in on a
-browser that already has profiles moves them onto the account rather than
-appearing to lose them. `DELETE /account` removes the account and everything
-filed under it.
+You get a one-time link by email, it lasts 20 minutes, and clicking it starts a
+30-day session. Both tokens are stored only as SHA-256 hashes, so a copy of
+`accounts.db` can't be replayed as a login. Signing in on a browser that
+already has profiles moves them onto the account rather than appearing to lose
+them. `DELETE /account` removes the account and everything filed under it.
+
+**A password is optional on top of that.** Waiting on an inbox every single
+time is a real cost, and on a school network it's often the one inbox you can't
+open. Set one from the rail once you're signed in; after that, email and
+password work anywhere.
+
+- **The link is still the reset flow.** "Forgot it" is "email me a link", which
+  already exists — so there's no separate reset token to get wrong.
+- **You can only set one from a live session**, which means the address is
+  already proven. There's deliberately no sign-up-with-a-password path: an
+  unverified address plus a password is an account nobody can recover.
+- **Hashes are scrypt** (stdlib, memory-hard) at RFC 7914's interactive
+  parameters, salted per row, with the parameters stored alongside the hash so
+  they can be raised later without stranding old rows.
+- **Failure says one thing.** Wrong password, no password set, and no such
+  account all return the same message, and a missing account still pays the
+  scrypt cost — otherwise the endpoint answers "does this person use the app?"
+  for anyone who asks.
+- Ten attempts an hour per address *and* per caller. A mailed link can't be
+  guessed at; a password can.
+- Setting or changing one drops every other session for that account.
 
 The only thing kept is an email address, when the account was made, and when it
 was last used.

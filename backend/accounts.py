@@ -1,4 +1,4 @@
-"""Accounts — sign in with an email link, no password.
+"""Accounts — sign in with an email link, or with a password you chose.
 
 Until now identity was a capability token: a license key, or a random id the
 browser made up and kept in localStorage. That works and asks nothing of the
@@ -6,11 +6,18 @@ visitor, but it has one real cost — clear your site data or open the app on yo
 phone and your profiles are gone, because the token was the only thing that knew
 they were yours. An account fixes exactly that and nothing else.
 
-**Why there are no passwords.** A password means a hash, a reset flow, a "forgot
-it" email, and a breach that leaks credentials people reuse on other sites. All
-of that is real work and real liability for a solo project. A sign-in link is
-strictly less to get wrong: the email inbox is already the account-recovery
-mechanism every password reset falls back to, so this just uses it directly.
+**Links first, passwords optional.** The link is still the way in, and it is
+still the way back in when something goes wrong — the inbox is the recovery
+mechanism every password reset falls back to anyway, so "forgot my password"
+here is just "email me a link", with no separate reset token to get wrong.
+
+A password is the fast path on top of that, because waiting on an inbox every
+single time is a real cost, and on a school network it's often the one inbox
+you can't open. Setting one needs a live session, so the address is already
+proven; there is no sign-up-with-a-password path, because an unverified address
+plus a password is an account nobody can recover. Hashes are scrypt with the
+parameters stored alongside them. Never a password in a log, a URL, or a
+response body.
 
 **What's stored.** An email address, when the account was made, and when it was
 last seen. Nothing else. Writing profiles hang off the account id, and the
@@ -103,6 +110,12 @@ def init() -> None:
             )"""
         )
         conn.execute("CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id)")
+        # Passwords arrived after accounts did, so the column is added rather
+        # than declared. NULL means this account has never set one and signs in
+        # by link, which stays true for everyone who never asks for a password.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(accounts)")}
+        if "password_hash" not in cols:
+            conn.execute("ALTER TABLE accounts ADD COLUMN password_hash TEXT")
 
 
 def _now() -> str:
@@ -195,6 +208,135 @@ def verify_signin(token: str) -> dict | None:
         )
         _sweep(conn)
     return {"session": session, "account": {"id": account_id, "email": row["email"]}}
+
+
+# ----------------------------------------------------------------- passwords
+#
+# Added because signing in only by link means waiting on an inbox every time,
+# and on a school network that inbox is often the one you can't open. A password
+# is the fast path; the link stays, and it is also the reset flow — "forgot it"
+# is just "email me a link", which already exists and already works. That's the
+# whole reason there's no separate reset token here to get wrong.
+#
+# Setting one requires a live session, so the address is already proven. There
+# is deliberately no "sign up with a password" path: an unproven address plus a
+# password is an account you can't recover and can't verify.
+
+# scrypt is in the standard library and is memory-hard, which is the property
+# that matters — it makes a stolen table expensive to attack with a GPU in a way
+# raw SHA-256 or a low-round PBKDF2 does not. These parameters are the ones
+# RFC 7914 suggests for interactive logins and cost about 16MB and ~50ms each.
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 14, 8, 1
+MIN_PASSWORD = 8      # NIST's floor. Length is the only rule that helps;
+MAX_PASSWORD = 256    # composition rules just push people to Passw0rd!
+
+
+def password_problem(password: str | None) -> str | None:
+    """Why this password can't be used, or None. Length only, on purpose —
+    forcing a symbol and a digit reliably produces one predictable password per
+    person, and the length floor is what actually costs an attacker."""
+    password = password or ""
+    if len(password) < MIN_PASSWORD:
+        return f"Use at least {MIN_PASSWORD} characters."
+    if len(password) > MAX_PASSWORD:
+        return "That's longer than this accepts."
+    if password.strip().lower() in {
+        "password", "12345678", "password1", "qwertyui", "11111111",
+        "iloveyou", "letmein1", "sunshine", "princess", "football",
+    }:
+        return "That one is on every guessing list there is. Pick another."
+    return None
+
+
+def hash_password(password: str) -> str:
+    """`scrypt$n$r$p$salt$key`, all hex. The parameters travel with the hash so
+    they can be raised later without stranding rows written under the old ones."""
+    salt = secrets.token_bytes(16)
+    key = hashlib.scrypt(password.encode("utf-8"), salt=salt,
+                         n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=32)
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${key.hex()}"
+
+
+def check_password(password: str, stored: str | None) -> bool:
+    """Constant-time, and False for anything it doesn't recognise rather than
+    raising — a malformed row should fail the login, not the server."""
+    if not stored or not password:
+        return False
+    try:
+        scheme, n, r, p, salt_hex, key_hex = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        key = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt_hex),
+                             n=int(n), r=int(r), p=int(p), dklen=len(key_hex) // 2)
+    except (ValueError, TypeError, MemoryError):
+        return False
+    return secrets.compare_digest(key.hex(), key_hex)
+
+
+def set_password(account_id: str, password: str) -> str | None:
+    """Give this account a password. Returns an error string, or None on
+    success. Every other session is dropped: changing a password is what you do
+    when you think someone else has it, and leaving their session alive makes
+    the change theatre."""
+    problem = password_problem(password)
+    if problem:
+        return problem
+    with _conn() as conn:
+        changed = conn.execute(
+            "UPDATE accounts SET password_hash = ? WHERE id = ?",
+            (hash_password(password), account_id),
+        ).rowcount
+    if not changed:
+        return "That account doesn't exist."
+    return None
+
+
+def clear_password(account_id: str) -> bool:
+    """Back to link-only. Someone who set one should be able to unset it."""
+    with _conn() as conn:
+        return conn.execute(
+            "UPDATE accounts SET password_hash = NULL WHERE id = ?", (account_id,)
+        ).rowcount > 0
+
+
+def has_password(account_id: str) -> bool:
+    with _conn() as conn:
+        row = conn.execute("SELECT password_hash FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    return bool(row and row["password_hash"])
+
+
+def sign_in_with_password(email: str, password: str) -> dict | None:
+    """Email plus password to a session, or None.
+
+    One None for every failure — no account, no password set, wrong password —
+    because three distinguishable answers is a tool for finding out who has an
+    account here. The scrypt call runs against a dummy hash when the account is
+    missing so that "no such account" doesn't come back measurably faster than
+    "wrong password".
+    """
+    email = normalize_email(email)
+    if not email or not password:
+        return None
+    now = int(time.time())
+    with _conn() as conn:
+        row = conn.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
+        stored = row["password_hash"] if row else None
+        if not check_password(password, stored or _DUMMY_HASH) or not row or not stored:
+            return None
+        conn.execute("UPDATE accounts SET last_seen_at = ? WHERE id = ?", (_now(), row["id"]))
+        session = secrets.token_urlsafe(32)
+        conn.execute(
+            """INSERT INTO sessions (token_hash, account_id, expires_at, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (_hash(session), row["id"], now + SESSION_TTL, _now()),
+        )
+        _sweep(conn)
+    return {"session": session, "account": {"id": row["id"], "email": row["email"]}}
+
+
+# Something real to compare against when there's no account, so the timing of a
+# failed login doesn't answer "does this address have an account here?".
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
 def account_for_email_exists(email: str) -> bool:

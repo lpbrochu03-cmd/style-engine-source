@@ -51,6 +51,10 @@ DEFAULTS = {
     # many links one inbox can be sent — which is what stops the endpoint being
     # used to bother someone who never signed up.
     "signin": "6/hour",
+    # A password login is an online guessing target in a way a mailed link
+    # isn't, so this is counted per address as well as per caller: ten wrong
+    # guesses an hour against one account is the ceiling, whoever is asking.
+    "login": "10/hour",
     "waitlist": "5/hour",
     # A code short enough to read off a screen is short enough to guess, so
     # this is the tightest limit here.
@@ -66,6 +70,7 @@ GLOBAL_DEFAULTS = {
     "profile": "120/hour",
     "checkout": "200/hour",
     "signin": "200/hour",
+    "login": "400/hour",
     "waitlist": "400/hour",
     "promo": "300/hour",
 }

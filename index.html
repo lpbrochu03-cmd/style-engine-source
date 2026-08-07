@@ -328,9 +328,10 @@
   .intake-signin .msg { font-size: 12.5px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.5; }
   .intake-signin .msg.bad { color: var(--clay); }
   .signin-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
-  .signin-row input { flex: 0 1 260px; border: 1px solid var(--line); border-radius: 8px;
+  .signin-row input { flex: 0 1 220px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 13.5px; }
   .signin-row input:focus { border-color: var(--accent); outline: none; }
+  #acctPwForm { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 4px; }
   .intake-signin .link { display: block; font-size: 11.5px; word-break: break-all;
     background: var(--surface-2); border-radius: 6px; padding: 7px 9px; margin-top: 8px;
     font-family: ui-monospace, monospace; }
@@ -367,6 +368,23 @@
   .rail-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   .rail-actions .btn { padding: 8px 12px; font-size: 13px; text-align: center; }
   .rail-note { font-size: 12px; line-height: 1.5; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+
+  /* The code box in the rail. Quiet by default — most people don't have one —
+     but always in the same corner, so someone who does never has to hunt. */
+  .rail-code { display: flex; flex-direction: column; gap: 7px; }
+  .rail-code-label { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .rail-code input {
+    width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+    color: var(--ink); padding: 8px 10px; font-family: ui-monospace, Consolas, monospace;
+    font-size: 13px; text-transform: uppercase; letter-spacing: .12em;
+  }
+  .rail-code input::placeholder { letter-spacing: .12em; color: var(--ink-3); opacity: .6; }
+  .rail-code input:focus { border-color: var(--accent); outline: none; }
+  .rail-code .btn { width: 100%; padding: 7px 10px; font-size: 12.5px; }
+  .rail-code .wl-count { margin: 0; font-size: 11.5px; }
+  .rail-code .wl-count:empty { display: none; }
+  .rail-code .st-key { font-size: 11.5px; padding: 8px 9px; margin: 0; border-radius: 6px; }
 
   /* Palette picker. Each swatch is a paint chip, not a coloured dot: three
      bands showing the ground, the accent and the ink you'd actually get, in
@@ -612,37 +630,13 @@
     text-transform: uppercase; letter-spacing: .12em; color: var(--shop-flag);
     border: 1px solid var(--shop-line); border-radius: 999px; padding: 5px 11px; flex: none; }
 
-  /* The counter is on the left, because a code in hand is what most people
-     arrive holding, and it stays put while the stock scrolls past it. */
+  /* The left column is what happens after you buy. The code box that used to
+     live here moved to the rail, where it's reachable from every panel rather
+     than only from inside the shop. */
   .shop-cols { display: grid; grid-template-columns: minmax(215px, 275px) minmax(0, 1fr);
                gap: 38px; align-items: start; }
   .shop-aside { position: sticky; top: 28px; }
-  .desk { background: rgba(240,244,234,.055); border: 1px solid var(--shop-line);
-          border-radius: 10px; padding: 19px 19px 17px; }
-  .desk h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
-             color: var(--shop-ink-2); margin: 0; }
-  .desk p.sub { margin: 9px 0 14px; font-size: 13px; line-height: 1.5; color: var(--shop-ink-2); }
-  .desk .wl-form { display: flex; flex-direction: column; gap: 8px; }
-  /* Scoped past `.wl-form input`, which is declared later in this sheet and
-     would otherwise win on equal specificity. Its `flex: 1 1 220px` is sized
-     for a row; in a column that 220px is a *height*, and three fields become
-     three tall white slabs. Reset the flex, don't just restyle the surface. */
-  .desk .wl-form input, .desk .wl-form .btn { flex: 0 0 auto; width: 100%; }
-  .desk .wl-form input {
-    border: 1px solid var(--shop-line); border-radius: 6px;
-    background: rgba(10,12,8,.24); color: var(--shop-ink); padding: 10px 12px; font: inherit; font-size: 14px;
-  }
-  .desk .wl-form input::placeholder { color: var(--shop-ink-2); opacity: .65; }
-  .desk .wl-form input:focus { outline: none; border-color: var(--shop-flag); }
-  .desk .wl-form .btn { border-radius: 6px; border: 1px solid var(--shop-line);
-               background: rgba(240,244,234,.1); color: var(--shop-ink); }
-  .desk .wl-form .btn:hover { background: rgba(240,244,234,.17); border-color: var(--shop-ink-2); }
-  .desk .wl-form .btn.primary { background: var(--shop-flag); border-color: var(--shop-flag);
-               color: #241a06; font-weight: 600; }
-  .desk .wl-form .btn.primary:hover { opacity: .9; }
-  .desk .wl-count, .desk .note { color: var(--shop-ink-2); font-size: 12px; margin: 10px 0 0; }
-  .desk .st-key { background: rgba(10,12,8,.3); color: var(--shop-ink); }
-  .counter-note { margin: 20px 0 0; padding-left: 1px; }
+  .counter-note { margin: 0; padding-left: 1px; }
   .counter-note dt { font-family: ui-monospace, Consolas, monospace; font-size: 10px;
     text-transform: uppercase; letter-spacing: .14em; color: var(--shop-flag); margin-top: 14px; }
   .counter-note dt:first-child { margin-top: 0; }
@@ -1023,11 +1017,16 @@
     <div class="intake-signin" id="intakeSignin" hidden>
       <button class="small-link" id="signinOpen">Already have an account? Sign in</button>
       <div id="signinForm" hidden>
-        <p class="msg">No password &mdash; you get a one-time link by email.</p>
         <div class="signin-row">
           <input id="signinEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-          <button class="btn" id="signinGo">Send the link</button>
+          <input id="signinPassword" type="password" placeholder="password" autocomplete="current-password">
+          <button class="btn" id="signinGo">Sign in</button>
         </div>
+        <!-- The link is the way in without a password and the way back in
+             after forgetting one, so it's the same button for both and it
+             never has to call itself a reset. -->
+        <p class="msg">No password, or forgotten it?
+          <button class="small-link" id="signinLink">Email me a sign-in link</button></p>
         <p class="msg" id="signinNote"></p>
       </div>
     </div>
@@ -1047,6 +1046,22 @@
       </svg>
       <h1>Style Engine</h1>
     </div>
+
+    <!-- The code box, top left, on every panel.
+         A code is something you arrive holding, and you can arrive on any
+         screen — so it lives in the corner you read from first rather than
+         inside the shop, which you'd have to know to go looking for. Code and
+         nothing else: an address is only needed to *post* a key, and this one
+         hands it over on the spot. -->
+    <div class="rail-code" id="railCode">
+      <label class="rail-code-label" for="railCodeInput">Got a code?</label>
+      <input id="railCodeInput" type="text" placeholder="LAUNCH" maxlength="24"
+             autocomplete="off" spellcheck="false" aria-describedby="railCodeNote">
+      <button class="btn" id="railCodeGo">Redeem</button>
+      <p class="wl-count" id="railCodeNote"></p>
+      <div id="railCodeKey"></div>
+    </div>
+
     <!-- Two sides to the product: the thing that measures your writing, and
          the shop. Everything else is a panel inside one of them. -->
     <div class="sides" role="tablist" aria-label="Section">
@@ -1152,21 +1167,9 @@
         </div>
 
         <div class="shop-cols">
-          <!-- Top left, and it stays there. A code in hand is what most people
-               arrive holding, so it's the first thing in the corner they read
-               from — not a box below the stock they have to scroll back up to. -->
+          <!-- The code box used to sit here. It's in the rail now, where it's
+               reachable from every panel instead of only from the shop. -->
           <div class="shop-aside">
-            <div class="desk">
-              <h3>Got a code?</h3>
-              <p class="sub">Redeem it and the key is yours straight away &mdash; no card, no account.</p>
-              <div class="wl-form">
-                <input id="stCode" type="text" placeholder="LAUNCH" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:uppercase; letter-spacing:.12em; font-family:ui-monospace,Consolas,monospace;">
-                <input id="stEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-                <button class="btn primary" id="stRedeem">Redeem</button>
-              </div>
-              <p class="wl-count" id="stNote"></p>
-              <div id="stKey"></div>
-            </div>
             <!-- What happens after you pay belongs at the counter, where you'd
                  ask it, rather than in a footnote under the last shelf. -->
             <dl class="counter-note">
@@ -1809,25 +1812,27 @@ async function loadStore(){
     : "Nothing on this shelf yet.";
 }
 
-async function redeemCode(codeEl, emailEl, noteEl, keyEl, button){
-  const code = codeEl.value.trim(), email = emailEl.value.trim();
+// A code, and nothing else. There's no address field because there's nothing
+// to post: the key comes back in the response and goes straight into this
+// browser. Anyone who wants it mailed has the Store's own paths for that.
+async function redeemCode(codeEl, noteEl, keyEl, button){
+  const code = codeEl.value.trim();
   // The door, typed where a person would actually try it.
   //
   // The keystroke listener ignores anything typed into a field on purpose — an
   // essay containing the letters would otherwise walk the writer out of their
   // own draft. But a box labelled "got a code?" is the single most obvious
   // place to type something that looks like a code, so refusing it there just
-  // makes the door look broken. No email needed: this opens a room, it doesn't
-  // redeem anything.
+  // makes the door look broken.
   if (DOOR_CODE.test(code)) { codeEl.value = ""; noteEl.textContent = ""; return openDoor(); }
   if (!code) { noteEl.textContent = "Type the code first."; return; }
-  if (!email) { noteEl.textContent = "And an address to send the key to."; return; }
   button.disabled = true;
   noteEl.textContent = "Checking…";
+  keyEl.innerHTML = "";
   try {
     const res = await fetch("/promo/redeem", {
       method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ code, email }),
+      body: JSON.stringify({ code }),
     });
     const data = await res.json();
     if (!res.ok){
@@ -1835,12 +1840,9 @@ async function redeemCode(codeEl, emailEl, noteEl, keyEl, button){
       button.disabled = false;
       return;
     }
-    noteEl.textContent = data.emailed
-      ? `Redeemed — the key is on its way to ${email}, and it's here too:`
-      : "Redeemed. Copy this now, the server can't email it:";
+    noteEl.textContent = `Redeemed — good for ${data.days} days.`;
     keyEl.innerHTML = `<p class="st-key">${esc(data.license_key)}</p>
-      <div class="btn-row" style="justify-content:flex-start;"><button class="btn" id="stUse">Use it now</button></div>
-      <p class="wl-count">Good for ${data.days} days.</p>`;
+      <button class="btn primary" id="stUse" style="width:100%;">Use it now</button>`;
     // Saves them finding the licence box: the key they just earned is already
     // theirs, so put it in and reload rather than explaining where to paste it.
     $("#stUse").addEventListener("click", () => {
@@ -1860,7 +1862,7 @@ async function redeemCode(codeEl, emailEl, noteEl, keyEl, button){
    else — there's no password to store, lose, or leak; you get a link, you click
    it, you're in. */
 const SESSION_STORE = "style-engine-session";
-const ACCOUNT = { signedIn: false, email: null };
+const ACCOUNT = { signedIn: false, email: null, hasPassword: false };
 
 const sessionKey = () => { try { return localStorage.getItem(SESSION_STORE) || ""; } catch(e){ return ""; } };
 const setSessionKey = s => { try { s ? localStorage.setItem(SESSION_STORE, s) : localStorage.removeItem(SESSION_STORE); } catch(e){} };
@@ -1877,6 +1879,7 @@ async function refreshAccount(){
     const data = await r.json();
     ACCOUNTS_AVAILABLE = true;
     ACCOUNT.signedIn = !!data.signed_in;
+    ACCOUNT.hasPassword = !!data.has_password;
     ACCOUNT.email = data.account ? data.account.email : null;
     // A session the server no longer honours is worse than no session: every
     // later request would carry a token that quietly identifies nobody.
@@ -1926,7 +1929,23 @@ function renderAccount(message, bad){
   const note = message ? `<p class="msg${bad ? " bad" : ""}">${esc(message)}</p>` : "";
   if (ACCOUNT.signedIn){
     host.innerHTML = `<p class="who">Signed in as <b>${esc(ACCOUNT.email || "")}</b><br>Your profiles and checklist follow this account.</p>
-      ${note}<button class="small-link" id="acctOut">Sign out</button>`;
+      ${note}
+      <button class="small-link" id="acctPw">${ACCOUNT.hasPassword ? "Change password" : "Set a password"}</button>
+      <div id="acctPwForm" hidden>
+        <input id="acctPwInput" type="password" placeholder="at least 8 characters" autocomplete="new-password">
+        <button class="small-link" id="acctPwSave">Save it</button>
+        ${ACCOUNT.hasPassword ? `<button class="small-link" id="acctPwClear">Remove it &mdash; sign in by link only</button>` : ""}
+        <p class="msg" id="acctPwNote">Signing in stays possible by email link either way.</p>
+      </div>
+      <button class="small-link" id="acctOut">Sign out</button>`;
+    $("#acctPw").addEventListener("click", () => {
+      const form = $("#acctPwForm");
+      form.hidden = !form.hidden;
+      if (!form.hidden) $("#acctPwInput").focus();
+    });
+    $("#acctPwSave").addEventListener("click", savePassword);
+    $("#acctPwInput").addEventListener("keydown", e => { if (e.key === "Enter") savePassword(); });
+    $("#acctPwClear")?.addEventListener("click", () => savePassword(null));
     $("#acctOut").addEventListener("click", async () => {
       await fetch("/account/signout", { method: "POST", headers: billedHeaders() }).catch(()=>{});
       setSessionKey(""); ACCOUNT.signedIn = false; ACCOUNT.email = null;
@@ -1944,6 +1963,38 @@ function renderAccount(message, bad){
       &middot; <a href="/terms" target="_blank" rel="noopener">Terms</a></p>${note}`;
   $("#acctIn").addEventListener("click", sendSigninLink);
   $("#acctEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendSigninLink(); });
+}
+
+// Setting one, or clearing it back to link-only. Passing null clears.
+// Every other session is dropped server-side, which is the point of changing a
+// password, so this signs this browser out too rather than pretending
+// otherwise — the new password is right there to sign back in with.
+async function savePassword(password){
+  const note = $("#acctPwNote");
+  const clearing = password === null;
+  if (!clearing) password = $("#acctPwInput").value;
+  note.className = "msg";
+  note.textContent = clearing ? "Removing…" : "Saving…";
+  try {
+    const res = await fetch("/account/password", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ password: clearing ? null : password }),
+    });
+    const data = await res.json();
+    if (!res.ok){
+      note.className = "msg bad";
+      note.textContent = typeof data.detail === "string" ? data.detail : "That didn't work.";
+      return;
+    }
+    $("#acctPwInput").value = "";
+    ACCOUNT.hasPassword = !!data.has_password;
+    renderAccount(clearing
+      ? "Password removed — sign in by link from now on."
+      : "Password saved. It works on any device.");
+  } catch(e){
+    note.className = "msg bad";
+    note.textContent = "Couldn't reach the server.";
+  }
 }
 
 // Asking for the link. Two boxes ask for it now — the rail's, once you're in
@@ -1974,6 +2025,44 @@ async function sendSigninLink(){
   if (out.link){
     $("#acct").insertAdjacentHTML("beforeend",
       `<a class="link" href="${esc(out.link)}">${esc(out.link)}</a>`);
+  }
+}
+
+// Email and password. No password set, or forgotten, is what the link button
+// beside it is for — so this only ever has one thing to say when it fails, and
+// the server only ever tells it one thing.
+async function passwordSignin(){
+  const email = $("#signinEmail").value.trim();
+  const password = $("#signinPassword").value;
+  const note = $("#signinNote"), button = $("#signinGo");
+  if (!email || !password){
+    note.className = "msg bad";
+    note.textContent = "Both the address and the password.";
+    return;
+  }
+  button.disabled = true;
+  note.className = "msg";
+  note.textContent = "Checking…";
+  try {
+    const res = await fetch("/account/login", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok){
+      button.disabled = false;
+      note.className = "msg bad";
+      note.textContent = typeof data.detail === "string" ? data.detail : "That didn't work.";
+      return;
+    }
+    // Never leave it sitting in the field for the next person at this machine.
+    $("#signinPassword").value = "";
+    setSessionKey(data.session);
+    location.reload();
+  } catch(e){
+    button.disabled = false;
+    note.className = "msg bad";
+    note.textContent = "Couldn't reach the server.";
   }
 }
 
@@ -3147,16 +3236,19 @@ function wire(){
     form.hidden = !form.hidden;
     if (!form.hidden) $("#signinEmail").focus();
   });
-  $("#signinGo").addEventListener("click", sendIntakeSigninLink);
-  $("#signinEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendIntakeSigninLink(); });
+  $("#signinGo").addEventListener("click", passwordSignin);
+  $("#signinLink").addEventListener("click", sendIntakeSigninLink);
+  ;["#signinEmail", "#signinPassword"].forEach(sel =>
+    $(sel).addEventListener("keydown", e => { if (e.key === "Enter") passwordSignin(); }));
   $("#savedBtn").addEventListener("click", ()=>{ if (SAVED_PROFILE) enterApp(SAVED_PROFILE); });
   $("#forgetBtn").addEventListener("click", forgetSaved);
 
   $("#fbCheck").addEventListener("click", ()=>{ checkDraft($("#fbBox").value.trim()); });
   $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = SAMPLE_DRAFT; checkDraft(SAMPLE_DRAFT); });
-  $("#stRedeem")?.addEventListener("click", () =>
-    redeemCode($("#stCode"), $("#stEmail"), $("#stNote"), $("#stKey"), $("#stRedeem")));
-  $("#stEmail")?.addEventListener("keydown", e => { if (e.key === "Enter") $("#stRedeem").click(); });
+  const railRedeem = () => redeemCode($("#railCodeInput"), $("#railCodeNote"),
+                                      $("#railCodeKey"), $("#railCodeGo"));
+  $("#railCodeGo")?.addEventListener("click", railRedeem);
+  $("#railCodeInput")?.addEventListener("keydown", e => { if (e.key === "Enter") railRedeem(); });
   $("#tpRun")?.addEventListener("click", runTestPrep);
   $("#tpExample")?.addEventListener("click", ()=>{
     $("#tpAbout").value = SAMPLE_PREP.about; $("#tpBox").value = SAMPLE_PREP.material; runTestPrep();
@@ -3242,6 +3334,8 @@ function applyShareMode(){
   // sign-in mails a link, and until a sending domain is verified that link
   // goes nowhere — which is the same silent failure wearing a login.
   document.querySelector("#acct")?.remove();
+  // A code is redeemed by the server or not at all, so the box goes with it.
+  if (!API_BASE) document.querySelector("#railCode")?.remove();
 
   const note = document.querySelector(".rail-note");
   if (note && !API_BASE){

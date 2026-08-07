@@ -129,12 +129,18 @@ def check(code: str) -> tuple[dict | None, str | None]:
     return promo, None
 
 
-def redeem(code: str, email: str) -> tuple[dict | None, str | None]:
-    """Spend a code for one address. Returns `(license row, error)`.
+def redeem(code: str, holder: str, email: str | None = None) -> tuple[dict | None, str | None]:
+    """Spend a code for one holder. Returns `(license row, error)`.
 
-    Redeeming twice with the same address is not an error and does not consume
-    a second use — it returns the same key. People lose emails and try again,
-    and punishing that costs a customer to save nothing.
+    `holder` is whatever identifies the person spending it, and it's the only
+    thing dedup and the use-count are counted against. Usually that's their
+    email address. When the box only asks for a code — which is the normal case
+    now, since a code redeemed on the spot is shown on screen rather than
+    posted — it's the browser's own client id instead, and `email` is None.
+
+    Redeeming twice as the same holder is not an error and does not consume a
+    second use: it returns the same key. People lose the tab and try again, and
+    punishing that costs a customer to save nothing.
     """
     promo, why = check(code)
     if not promo:
@@ -142,16 +148,18 @@ def redeem(code: str, email: str) -> tuple[dict | None, str | None]:
 
     with _conn() as conn:
         already = conn.execute(
-            "SELECT * FROM redemptions WHERE code = ? AND email = ?", (promo["code"], email)
+            "SELECT * FROM redemptions WHERE code = ? AND email = ?", (promo["code"], holder)
         ).fetchone()
     if already:
         row = billing.find_by_key(already["license"])
         if row:
             return row, None
 
-    # Same handle issue_key.py uses, so a code and a hand-issued key extend one
-    # license rather than leaving someone with two.
-    handle = f"manual_{email.strip().lower()}"
+    # With an address, the same handle issue_key.py uses — so a code and a
+    # hand-issued key extend one license rather than leaving someone with two.
+    # Without one there's no address to collide on, so the handle is scoped to
+    # the holder and can't be confused with a manually issued key.
+    handle = f"manual_{email.strip().lower()}" if email else f"promo_{holder}"
     existing = billing.find_by_subscription(handle)
     start = max(int(time.time()), (existing or {}).get("current_period_end") or 0)
     row = billing.upsert_subscription(
@@ -162,7 +170,7 @@ def redeem(code: str, email: str) -> tuple[dict | None, str | None]:
     with _conn() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO redemptions (code, email, license, at) VALUES (?, ?, ?, ?)",
-            (promo["code"], email, row["key"], _now()),
+            (promo["code"], holder, row["key"], _now()),
         )
         conn.execute("UPDATE promos SET used = used + 1 WHERE code = ?", (promo["code"],))
     return row, None
