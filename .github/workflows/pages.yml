@@ -35,8 +35,30 @@ jobs:
           python-version: "3.13"
 
       # No dependencies: build_share.py is stdlib only.
+      #
+      # With no backend, this builds the free half: the Mirror, Draft Feedback
+      # and Assignments, all computing in the visitor's own tab, asking for
+      # nothing. That is a complete, honest page and needs no server anywhere.
+      #
+      # Once a backend is running somewhere, set a repository *variable* named
+      # STYLE_ENGINE_API to its origin (Settings → Secrets and variables →
+      # Actions → Variables) and the published page grows the waiting list, the
+      # shop and the "ask to buy" buttons. Not a secret — it's a public URL that
+      # ends up in the page source either way. Nothing else changes here.
+      #
+      # The backend must then allow this origin:
+      #   STYLE_ENGINE_ORIGINS=https://<user>.github.io
       - name: Build the static page
-        run: python build_share.py site
+        env:
+          API: ${{ vars.STYLE_ENGINE_API }}
+        run: |
+          if [ -n "$API" ]; then
+            echo "building against $API"
+            python build_share.py site --api "$API"
+          else
+            echo "building the free half — no backend configured"
+            python build_share.py site
+          fi
 
       - uses: actions/configure-pages@v5
         with:
