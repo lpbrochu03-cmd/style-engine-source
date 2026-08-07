@@ -81,5 +81,21 @@ mobile = APP.split("@media (max-width: 780px) {", 1)[1].split("\n  }", 1)[0]
 check("the row doesn't stretch its buttons", "align-items: center" in mobile, mobile)
 check("and the sign-in form takes its own line", ".acct { flex: 1 0 100%" in mobile, mobile)
 
+print("\nthe way back in")
+# Sign-in lived only in the rail, and the rail only exists once you're inside
+# the app — which you get into by measuring something. Anyone who signed in on
+# their phone and opened this on a laptop had to analyse a document they'd
+# already analysed just to reach the box that would have brought it back.
+check("the landing page offers it", 'id="intakeSignin"' in APP)
+check("only when a server answered /account",
+      "host.hidden = !ACCOUNTS_AVAILABLE || ACCOUNT.signedIn;" in APP,
+      "nothing to sign into is not the same as not signed in")
+check("nothing-to-sign-into is tracked separately from signed-out",
+      "let ACCOUNTS_AVAILABLE = false;" in APP)
+check("and both boxes ask through one function",
+      APP.count("async function requestSigninLink") == 1
+      and APP.count('fetch("/account/signin"') == 1,
+      "two copies of a sign-in flow is two places to fix it")
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

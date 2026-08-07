@@ -1183,7 +1183,7 @@ def store_page():
     secret — the stock list is a file in the repo. It's a nice thing to find,
     not a security boundary, and nothing that needs one lives here.
     """
-    return FileResponse(str(ROOT / "store.html"), media_type="text/html; charset=utf-8")
+    return page(ROOT / "store.html")
 
 
 @app.get("/store/products")
@@ -1213,6 +1213,33 @@ def store_products(shelf: str = "main"):
     ]
     header = data.get("shop" if shelf == "back" else "shop_main", {})
     return {"shop": header, "products": products, "shelf": shelf}
+
+
+def page(path: Path) -> FileResponse:
+    """Serve one of the app's HTML files.
+
+    **`no-cache` is the whole point of this function.** A bare FileResponse
+    sends an ETag and a Last-Modified and no Cache-Control at all, which leaves
+    the browser free to guess how long the page stays fresh — and Chrome's
+    guess for a document with no explicit policy is generous. The result is an
+    edit that lands on disk, passes its tests, and then doesn't appear in the
+    tab: you reload, you get the copy from an hour ago, and you conclude the
+    change was never made. That cost real time here.
+
+    `no-cache` does not mean "don't cache" — it means "revalidate before
+    reusing". The ETag still does its job and an unchanged page still comes
+    back as an empty 304, so this is nearly free. It only removes the browser's
+    licence to skip asking.
+
+    The charset stays explicit: it belongs in the header even though the file
+    now carries its own <meta charset>, because the header wins and agreeing
+    with itself is cheaper than a mojibake bug that only shows up on one host.
+    """
+    return FileResponse(
+        str(path),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 class RedeemReq(BaseModel):
@@ -1260,7 +1287,4 @@ def terms():
 
 @app.get("/")
 def index():
-    # The charset must be explicit. index.html is written as artifact-body
-    # content, so it carries no <meta charset> of its own — without this header
-    # the browser guesses, and every em dash and curly quote renders as mojibake.
-    return FileResponse(str(ROOT / "index.html"), media_type="text/html; charset=utf-8")
+    return page(ROOT / "index.html")

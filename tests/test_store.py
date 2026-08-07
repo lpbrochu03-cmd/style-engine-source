@@ -131,6 +131,30 @@ check("every item has what the page needs to draw it",
 check("hidden items stay out of it",
       all(p.get("status") != "hidden" for p in r.json()["products"]))
 
+print("\nthe door, typed where people actually try it")
+# The keystroke listener ignores anything typed into a field on purpose, so an
+# essay containing the letters can't eject the writer mid-draft. The cost is
+# that a box labelled "got a code?" — the most obvious place to type something
+# code-shaped — looked broken. It takes the door too now.
+check("the code box accepts the door", "if (DOOR_CODE.test(code))" in page)
+check("spelled the ways someone would type it",
+      "/^\\s*s\\s*\\.?\\s*store\\s*$/i" in page,
+      "any case, optional dot, stray spaces")
+check("and it opens the room rather than redeeming anything",
+      "return openDoor();" in page)
+
+print("\npages are revalidated, not assumed fresh")
+# A bare FileResponse sends an ETag and no Cache-Control, which lets the browser
+# invent its own freshness window. An edit lands on disk, passes its tests, and
+# then doesn't appear in the tab — which reads as the change never having been
+# made. no-cache still 304s on the ETag; it only removes the licence to skip
+# asking.
+for path in ("/", "/store"):
+    r = client.get(path)
+    check(f"{path} says no-cache", r.headers.get("cache-control") == "no-cache",
+          dict(r.headers))
+    check(f"{path} still carries a validator", bool(r.headers.get("etag")))
+
 print("\nstock codes")
 everything = json.loads((ROOT / "store.json").read_text(encoding="utf-8"))["products"]
 codes = [p.get("code") for p in everything]

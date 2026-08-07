@@ -318,6 +318,23 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .btn.ghost { background: transparent; }
 
+  /* The way back in, under the intake actions and deliberately quiet — it's
+     for the few who already have an account, not a gate for everyone else. */
+  .intake-signin { margin-top: 18px; text-align: center; }
+  .intake-signin[hidden] { display: none; }
+  .intake-signin .small-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px;
+    color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .intake-signin .small-link:hover { color: var(--ink); }
+  .intake-signin .msg { font-size: 12.5px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.5; }
+  .intake-signin .msg.bad { color: var(--clay); }
+  .signin-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .signin-row input { flex: 0 1 260px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 13.5px; }
+  .signin-row input:focus { border-color: var(--accent); outline: none; }
+  .intake-signin .link { display: block; font-size: 11.5px; word-break: break-all;
+    background: var(--surface-2); border-radius: 6px; padding: 7px 9px; margin-top: 8px;
+    font-family: ui-monospace, monospace; }
+
   .intake-note { font-size: 12.5px; color: var(--ink-3); max-width: 460px; line-height: 1.5;
     opacity: 0; animation: rise .7s .5s ease forwards; }
   .intake-note b { color: var(--ink-2); font-weight: 600; }
@@ -994,6 +1011,25 @@
     <div class="btn-row" id="savedRow" hidden style="justify-content:center; margin-top:14px;">
       <button class="btn" id="savedBtn">Open my saved profile</button>
       <button class="btn ghost" id="forgetBtn">Delete it from the server</button>
+    </div>
+
+    <!-- The way back in.
+         Sign-in used to live only in the rail, and the rail only exists once
+         you're inside the app — which you get into by measuring something. So
+         anyone who signed in on their phone and then opened this on a laptop
+         had to analyse a document they'd already analysed just to reach the
+         box that would have brought it back. Unhidden by refreshAccount() when
+         the server actually has accounts, and never on the shared build. -->
+    <div class="intake-signin" id="intakeSignin" hidden>
+      <button class="small-link" id="signinOpen">Already have an account? Sign in</button>
+      <div id="signinForm" hidden>
+        <p class="msg">No password &mdash; you get a one-time link by email.</p>
+        <div class="signin-row">
+          <input id="signinEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+          <button class="btn" id="signinGo">Send the link</button>
+        </div>
+        <p class="msg" id="signinNote"></p>
+      </div>
     </div>
   </div>
 
@@ -1775,6 +1811,15 @@ async function loadStore(){
 
 async function redeemCode(codeEl, emailEl, noteEl, keyEl, button){
   const code = codeEl.value.trim(), email = emailEl.value.trim();
+  // The door, typed where a person would actually try it.
+  //
+  // The keystroke listener ignores anything typed into a field on purpose — an
+  // essay containing the letters would otherwise walk the writer out of their
+  // own draft. But a box labelled "got a code?" is the single most obvious
+  // place to type something that looks like a code, so refusing it there just
+  // makes the door look broken. No email needed: this opens a room, it doesn't
+  // redeem anything.
+  if (DOOR_CODE.test(code)) { codeEl.value = ""; noteEl.textContent = ""; return openDoor(); }
   if (!code) { noteEl.textContent = "Type the code first."; return; }
   if (!email) { noteEl.textContent = "And an address to send the key to."; return; }
   button.disabled = true;
@@ -1820,18 +1865,35 @@ const ACCOUNT = { signedIn: false, email: null };
 const sessionKey = () => { try { return localStorage.getItem(SESSION_STORE) || ""; } catch(e){ return ""; } };
 const setSessionKey = s => { try { s ? localStorage.setItem(SESSION_STORE, s) : localStorage.removeItem(SESSION_STORE); } catch(e){} };
 
+// Whether a server answered /account at all. Distinct from "signed out":
+// nothing to sign into is a different thing from not being signed in, and only
+// one of them should show a sign-in box.
+let ACCOUNTS_AVAILABLE = false;
+
 async function refreshAccount(){
   try {
     const r = await fetch("/account", { headers: billedHeaders() });
     if (!r.ok) throw new Error(String(r.status));
     const data = await r.json();
+    ACCOUNTS_AVAILABLE = true;
     ACCOUNT.signedIn = !!data.signed_in;
     ACCOUNT.email = data.account ? data.account.email : null;
     // A session the server no longer honours is worse than no session: every
     // later request would carry a token that quietly identifies nobody.
     if (!ACCOUNT.signedIn && sessionKey()) setSessionKey("");
-  } catch(e){ ACCOUNT.signedIn = false; ACCOUNT.email = null; }
+  } catch(e){ ACCOUNTS_AVAILABLE = false; ACCOUNT.signedIn = false; ACCOUNT.email = null; }
   renderAccount();
+  renderIntakeSignin();
+}
+
+// The landing page's way back in. Offered only when a server answered /account
+// at all — on a static build, or a server with accounts off, there is nothing
+// to sign into and the link would be a dead end. Already signed in and it
+// stays hidden: you're in, the app is one click away.
+function renderIntakeSignin(){
+  const host = $("#intakeSignin");
+  if (!host) return;
+  host.hidden = !ACCOUNTS_AVAILABLE || ACCOUNT.signedIn;
 }
 
 // Arriving from the sign-in email. The token is spent immediately and stripped
@@ -1884,28 +1946,49 @@ function renderAccount(message, bad){
   $("#acctEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendSigninLink(); });
 }
 
-async function sendSigninLink(){
-  const email = $("#acctEmail").value.trim();
-  if (!email) return renderAccount("Type your email address first.", true);
+// Asking for the link. Two boxes ask for it now — the rail's, once you're in
+// the app, and the landing page's, for someone arriving on a second device —
+// so the request lives here once and each caller only decides where to put the
+// answer.
+async function requestSigninLink(email){
+  if (!email) return { bad: true, message: "Type your email address first." };
   try {
     const r = await fetch("/account/signin", {
       method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ email, origin: location.origin }),
     });
     const data = await r.json();
-    if (!r.ok) return renderAccount(String(data.detail || "That didn't work."), true);
-    if (data.link){
-      // Local install with no verified sending domain: show the link rather
-      // than pretend an email is on its way to an inbox it can't reach.
-      $("#acct").insertAdjacentHTML("beforeend",
-        `<p class="msg">No mail configured on this server, so here's the link:</p>
-         <a class="link" href="${esc(data.link)}">${esc(data.link)}</a>`);
-      return;
-    }
-    renderAccount(data.sent
+    if (!r.ok) return { bad: true, message: String(data.detail || "That didn't work.") };
+    // Local install with no verified sending domain: hand back the link rather
+    // than pretend an email is on its way to an inbox it can't reach.
+    if (data.link) return { link: data.link, message: "No mail configured on this server, so here's the link:" };
+    return { message: data.sent
       ? `Check ${email} — the link works once and expires in 20 minutes.`
-      : "This server can't send email yet. The link was printed to its console.");
-  } catch(e){ renderAccount("Couldn't reach the server.", true); }
+      : "This server can't send email yet. The link was printed to its console." };
+  } catch(e){ return { bad: true, message: "Couldn't reach the server." }; }
+}
+
+async function sendSigninLink(){
+  const out = await requestSigninLink($("#acctEmail").value.trim());
+  renderAccount(out.message, out.bad);
+  if (out.link){
+    $("#acct").insertAdjacentHTML("beforeend",
+      `<a class="link" href="${esc(out.link)}">${esc(out.link)}</a>`);
+  }
+}
+
+async function sendIntakeSigninLink(){
+  const note = $("#signinNote"), button = $("#signinGo");
+  button.disabled = true;
+  note.className = "msg";
+  note.textContent = "Sending…";
+  const out = await requestSigninLink($("#signinEmail").value.trim());
+  button.disabled = false;
+  note.className = out.bad ? "msg bad" : "msg";
+  note.textContent = out.message;
+  if (out.link){
+    note.insertAdjacentHTML("afterend", `<a class="link" href="${esc(out.link)}">${esc(out.link)}</a>`);
+  }
 }
 
 /* ================= your work =================
@@ -3057,6 +3140,15 @@ function wire(){
     enterApp(profile);
   });
   $("#exampleBtn").addEventListener("click", ()=> enterApp(EXAMPLE));
+  // Folded away until asked for: most arrivals have no account, and a sign-in
+  // form competing with the dropzone tells them they need one.
+  $("#signinOpen").addEventListener("click", ()=>{
+    const form = $("#signinForm");
+    form.hidden = !form.hidden;
+    if (!form.hidden) $("#signinEmail").focus();
+  });
+  $("#signinGo").addEventListener("click", sendIntakeSigninLink);
+  $("#signinEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendIntakeSigninLink(); });
   $("#savedBtn").addEventListener("click", ()=>{ if (SAVED_PROFILE) enterApp(SAVED_PROFILE); });
   $("#forgetBtn").addEventListener("click", forgetSaved);
 
@@ -3208,6 +3300,9 @@ function mountShareWaitlist(){
    is a file in the repo. It's an unmarked door, not a locked one, so nothing
    that needs a lock is kept behind it. */
 const DOOR = "s.store";
+// The same door, spelled the ways someone would actually type it into a box:
+// with or without the dot, any case, any stray spaces.
+const DOOR_CODE = /^\s*s\s*\.?\s*store\s*$/i;
 let knock = "";
 
 // The letters appear as you get them right, bottom-left, small. Type one wrong
