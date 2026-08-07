@@ -28,12 +28,15 @@ def check(label, cond, detail=""):
 
 
 print("\ndark is the default, not the fallback")
-for name, src in (("the app", APP), ("the back room", SHOP)):
-    root = src.split(":root {", 1)[1].split("}", 1)[0]
-    check(f"{name}: bare :root resolves to the dark set",
-          "--d-ground" in root and "--l-ground" not in root, root.strip()[:120])
-    check(f"{name}: daylight needs an explicit choice",
-          ':root[data-theme="light"]' in src)
+root = APP.split(":root {", 1)[1].split("}", 1)[0]
+check("the app's bare :root resolves to the dark set",
+      "--d-ground" in root and "--l-ground" not in root, root.strip()[:120])
+check("daylight needs an explicit choice", ':root[data-theme="light"]' in APP)
+# The back room isn't in this scheme at all any more — it's hardcoded red and
+# black, so "does it default to dark" is the wrong question to ask it. That it
+# ignores the theme entirely is checked in test_store.py.
+check("the back room is locked rather than themed",
+      "--ground:#0a0507;" in SHOP and "--l-ground" not in SHOP)
 check("nothing quietly follows the OS any more",
       "prefers-color-scheme" not in APP and "prefers-color-scheme" not in SHOP,
       "the toggle is the only thing that decides now")
@@ -45,10 +48,9 @@ check("the toggle still has two states and no third",
 check("the stored theme key is versioned past the old default",
       'localStorage.getItem("style-engine-theme-2")' in APP
       and 'localStorage.getItem("style-engine-theme")' not in APP)
-check("and the back room reads the same key",
-      'localStorage.getItem("style-engine-theme-2")' in SHOP
-      and 'localStorage.getItem("style-engine-theme")' not in SHOP,
-      "the two share a theme; crossing the door must not change the lights")
+check("and the back room reads no theme key at all",
+      "style-engine-theme" not in SHOP,
+      "it's locked to red and black; it has no lights to change")
 
 print("\nthe code box belongs to the side that sells things")
 check("it's in the rail, not inside a panel",

@@ -677,6 +677,18 @@
           letter-spacing: .14em; color: var(--shop-ink-2); }
   .st-soon { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
              text-transform: uppercase; letter-spacing: .12em; color: var(--shop-ink-2); }
+  /* The ask. Quiet until clicked — a shelf of open email boxes reads as a
+     mailing-list trap rather than a shop. */
+  .shop .st-ask { font-size: 12px; padding: 7px 13px; flex: none; }
+  .lot-ask { margin-top: 12px; }
+  .lot-ask[hidden] { display: none; }
+  .ask-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ask-row input { flex: 1 1 220px; min-width: 0; border: 1px solid var(--shop-line);
+    border-radius: 6px; background: rgba(10,12,8,.24); color: var(--shop-ink);
+    padding: 9px 11px; font: inherit; font-size: 13.5px; }
+  .ask-row input::placeholder { color: var(--shop-ink-2); opacity: .65; }
+  .ask-row input:focus { outline: none; border-color: var(--shop-flag); }
+  .ask-note { margin: 9px 0 0; font-size: 12px; color: var(--shop-ink-2); }
   .st-key { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: var(--surface-2);
             padding: 12px 14px; word-break: break-all; user-select: all; margin: 12px 0 10px; }
   .shop .tag { color: var(--shop-ink-2); border-color: var(--shop-line); }
@@ -1792,9 +1804,15 @@ async function loadStore(){
   if (shop.tagline) $("#shopTagline").textContent = shop.tagline;
 
   host.innerHTML = products.map((p, i) => {
+    // Nothing is buyable through the app yet, so "not open yet" was the end of
+    // the conversation — a price with no way to act on it. Selling by hand
+    // means the shelf's job is to get you the ask; the address goes on the
+    // waiting list tagged with the product, so `waitlist.py` shows what each
+    // person actually wants and `--invite` closes it in one command.
     const buy = p.status === "live" && p.url
       ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
-      : `<span class="st-soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;
+      : `<button class="btn st-ask" data-ask="${esc(p.id)}" data-name="${esc(p.name)}">${
+           p.kind === "merch" ? "Tell me when it's printed" : "Ask to buy"}</button>`;
     // Written down in store.json, not counted here. Numbering by position
     // meant moving a product renumbered the shelf under it.
     const code = p.code || String(i + 1).padStart(2, "0");
@@ -1813,9 +1831,13 @@ async function loadStore(){
           ${(p.tags||[]).length ? `<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>` : "<span></span>"}
           ${buy}
         </div>
+        <div class="lot-ask" id="ask-${esc(p.id)}" hidden></div>
       </div>
     </article>`;
   }).join("");
+
+  host.querySelectorAll(".st-ask").forEach(btn =>
+    btn.addEventListener("click", () => askToBuy(btn.dataset.ask, btn.dataset.name, btn)));
 
   const soon = products.filter(p => p.status !== "live").length;
   $("#storeFoot").textContent = products.length
@@ -1826,6 +1848,44 @@ async function loadStore(){
 // A code, and nothing else. There's no address field because there's nothing
 // to post: the key comes back in the response and goes straight into this
 // browser. Anyone who wants it mailed has the Store's own paths for that.
+// One product, one address, straight onto the waiting list. `source` carries
+// the product id, which is the whole point: the list stops being "people who
+// want in" and becomes "who wants what", and that's what you need to know
+// before you can sell anything by hand.
+function askToBuy(id, name, button){
+  const host = $(`#ask-${CSS.escape(id)}`);
+  if (!host) return;
+  if (!host.hidden){ host.hidden = true; return; }
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="ask-row">
+      <input type="email" class="ask-email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+      <button class="btn primary ask-go">Send</button>
+    </div>
+    <p class="ask-note">I'll email you when ${esc(name)} is ready to buy. Nothing else gets sent.</p>`;
+  const input = host.querySelector(".ask-email");
+  const note = host.querySelector(".ask-note");
+  input.focus();
+
+  const send = async () => {
+    const email = input.value.trim();
+    if (!email){ note.textContent = "Type your email address first."; return; }
+    host.querySelector(".ask-go").disabled = true;
+    note.textContent = "Sending…";
+    try {
+      const data = await joinWaitlist(email, `wants ${name}`, `store:${id}`);
+      host.innerHTML = `<p class="ask-note">Asked. I'll email <b>${esc(data.email)}</b> about ${esc(name)}.</p>`;
+      button.disabled = true;
+      button.textContent = "Asked";
+    } catch(e){
+      host.querySelector(".ask-go").disabled = false;
+      note.textContent = "That didn't go through. Try again in a moment.";
+    }
+  };
+  host.querySelector(".ask-go").addEventListener("click", send);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+}
+
 async function redeemCode(codeEl, noteEl, keyEl, button){
   const code = codeEl.value.trim();
   // The door, typed where a person would actually try it.
@@ -2523,9 +2583,23 @@ function renderWaitlist(host, feature, detail){
   });
 }
 
-// The form itself, and the one place that posts it. Two things reach for this:
-// a 402 from a gated feature, and the shared build, which has no gates to hit
-// because it has no paid features in it at all.
+// The one place an address goes onto the list. Three things ask — a 402 from a
+// gated feature, the shared build's standing card, and "ask to buy" on a shelf
+// item — and they differ only in what they say and what they tag it with. One
+// poster, so the payload and the wording around it live in one place.
+async function joinWaitlist(email, note, source){
+  const res = await fetch("/waitlist", {
+    method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ email, note: note || null, source: source || null }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(String(data.detail || res.status));
+  return data;
+}
+
+// The form itself. Two things reach for this: a 402 from a gated feature, and
+// the shared build, which has no gates to hit because it has no paid features
+// in it at all.
 function waitlistCard(host, copy){
   host.innerHTML = `
     <div class="card wl">
@@ -2548,12 +2622,7 @@ function waitlistCard(host, copy){
     if (!email) { $("#wlCount").textContent = "Type your email address first."; return; }
     $("#wlGo").disabled = true;
     try {
-      const res = await fetch("/waitlist", {
-        method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ email, note: $("#wlNote").value.trim() || null, source: campaign() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(String(data.detail || res.status));
+      const data = await joinWaitlist(email, $("#wlNote").value.trim(), campaign());
       host.innerHTML = `
         <div class="card wl">
           <h3>You're on the list</h3>
@@ -3438,6 +3507,13 @@ function openDoor(){
   // it there is no room to walk into, and sweeping the page aside to land on
   // the host's 404 is worse than the door simply not being there.
   if (window.STYLE_ENGINE_SHARE && !API_BASE) return;
+  // Opened straight off the disk, "/store" resolves to file:///store, and the
+  // browser says the site can't be reached — which reads as a broken app
+  // rather than the missing server it is. Say which it is.
+  if (!API_BASE && location.protocol === "file:"){
+    showKnock("");
+    return fail("The back room is a page the server renders, and this file was opened straight from the disk. Start the server (cd backend && uvicorn app:app --port 8000) and open http://localhost:8000 instead.");
+  }
   const room = serverUrl("/store");
   if (REDUCED) { location.href = room; return; }
   // A rule sweeps the page, the way the ruler edge does under every panel

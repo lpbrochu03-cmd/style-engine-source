@@ -92,9 +92,29 @@ owns, a live restricted key, the webhook registered on a real domain, and a
 verified Resend sending domain so the key actually arrives. See
 `backend/BILLING.md`.
 
-### Route B — anything at all, by hand
+### Route B — anything at all, by hand ← **this is the one you're on**
 
 **Works today. No processor, no fees, no account.**
+
+The loop, end to end:
+
+```
+Someone finds a thing on the shelf they want
+  → clicks "Ask to buy" and leaves an address
+  → it lands on the waiting list, tagged with the product
+
+You:  cd backend && python waitlist.py
+      2026-08-07  waiting  them@example.com  store:nova-hud  wants NOVA HUD
+
+  → you sort out the money however you like
+  → python waitlist.py --invite them@example.com --days 90
+      issues the key, emails it, marks them invited
+```
+
+For a one-off file like NOVA HUD there's nothing to unlock, so you just email
+them the file — the ask is still what tells you who wants it.
+
+`python waitlist.py --export` prints the whole list as CSV.
 
 The app never asks *how* you got paid. Access is a license key, and Stripe's
 webhook and this script write the same table:
@@ -113,7 +133,10 @@ There's also the **promo code** box in the rail on the Store side. Make a code,
 give it to someone, they type it in and get a key on the spot:
 
 ```
-python -c "import promos; promos.init(); promos.create('LAUNCH', plan='pro_monthly', days=90, max_uses=25)"
+cd backend
+python promos.py --create LAUNCH --days 90 --uses 25 --note "first 25 people"
+python promos.py                 # what exists, and how many uses are left
+python promos.py --off LAUNCH    # stop accepting it
 ```
 
 Codes are how you hand out access before any money mechanism exists at all —

@@ -1,72 +1,29 @@
-<title>The back room — Style Engine</title>
-
-<script>
-  /* Same look the app was left in. The shop is a room in the same building. */
-  try {
-    var p = localStorage.getItem("style-engine-palette");
-    if (p) document.documentElement.setAttribute("data-palette", p);
-    // Same versioned key as the app — the two share a stored theme, so walking
-    // through the door must not change the lights.
-    var t = localStorage.getItem("style-engine-theme-2");
-    if (t) document.documentElement.setAttribute("data-theme", t);
-  } catch (e) {}
-</script>
+<meta charset="utf-8">
+<title>SECRET STORE</title>
 
 <style>
-  /* Tokens, matching the app. Kept as a copy rather than an import because this
-     page has to open on its own, instantly, with nothing else loaded. */
-  :root, :root[data-palette="sage"] {
-    --l-ground:#e7e8e0; --l-surface:#f4f5ef; --l-surface-2:#dcded3;
-    --l-ink:#191b14; --l-ink-2:#4b4e43; --l-ink-3:#7d8173; --l-line:#c5c7b9;
-    --l-accent:#2b6141; --l-accent-soft:#d6e3d8; --l-on-accent:#f4f5ef;
-    --d-ground:#14160f; --d-surface:#1c1e16; --d-surface-2:#24271c;
-    --d-ink:#ecefe0; --d-ink-2:#b4b8a4; --d-ink-3:#7f8472; --d-line:#2f3325;
-    --d-accent:#74c491; --d-accent-soft:#1c2a1e; --d-on-accent:#14160f;
-  }
-  :root[data-palette="newsprint"] {
-    --l-ground:#e6e5e1; --l-surface:#f2f1ed; --l-surface-2:#d9d7d1;
-    --l-ink:#17171a; --l-ink-2:#4a4a50; --l-ink-3:#7c7c84; --l-line:#c5c3bc;
-    --l-accent:#22222a; --l-accent-soft:#dcdad4; --l-on-accent:#f2f1ed;
-    --d-ground:#131316; --d-surface:#1b1b1f; --d-surface-2:#232329;
-    --d-ink:#eceae4; --d-ink-2:#b0aea8; --d-ink-3:#7d7b76; --d-line:#2e2e35;
-    --d-accent:#e8e6df; --d-accent-soft:#26262c; --d-on-accent:#131316;
-  }
-  :root[data-palette="blueprint"] {
-    --l-ground:#eaeef4; --l-surface:#f6f8fb; --l-surface-2:#dbe2ec;
-    --l-ink:#10192b; --l-ink-2:#3d4b63; --l-ink-3:#6f7c94; --l-line:#bfcada;
-    --l-accent:#1b4f8f; --l-accent-soft:#d5e2f2; --l-on-accent:#f6f8fb;
-    --d-ground:#0b1f38; --d-surface:#102748; --d-surface-2:#163055;
-    --d-ink:#e8f0fb; --d-ink-2:#a9bdd8; --d-ink-3:#7288a8; --d-line:#1e3b64;
-    --d-accent:#7fb2f0; --d-accent-soft:#14294a; --d-on-accent:#0b1f38;
-  }
-  :root[data-palette="ink"] {
-    --l-ground:#ecebf0; --l-surface:#f7f6fa; --l-surface-2:#e0dde8;
-    --l-ink:#1a1725; --l-ink-2:#4a4560; --l-ink-3:#7b7590; --l-line:#cbc6d6;
-    --l-accent:#55408c; --l-accent-soft:#e0daf0; --l-on-accent:#f7f6fa;
-    --d-ground:#131120; --d-surface:#1a1729; --d-surface-2:#221e34;
-    --d-ink:#ece9f5; --d-ink-2:#b2acc6; --d-ink-3:#7d7794; --d-line:#2d2743;
-    --d-accent:#a48ce8; --d-accent-soft:#221c3a; --d-on-accent:#131120;
-  }
-  :root[data-palette="slate"] {
-    --l-ground:#e4e6e7; --l-surface:#f1f3f4; --l-surface-2:#d6dadc;
-    --l-ink:#14181a; --l-ink-2:#444b4f; --l-ink-3:#757d82; --l-line:#bcc3c6;
-    --l-accent:#35586b; --l-accent-soft:#d6e0e6; --l-on-accent:#f1f3f4;
-    --d-ground:#101315; --d-surface:#171b1e; --d-surface-2:#1f2427;
-    --d-ink:#e9edef; --d-ink-2:#adb5b9; --d-ink-3:#788085; --d-line:#2a3034;
-    --d-accent:#8fb4c9; --d-accent-soft:#182a34; --d-on-accent:#101315;
-  }
-  /* Dark by default, same as the app — the two share a stored theme, so this
-     page has to resolve it the same way or walking through the door changes
-     the lights. */
+  /* ============ locked ============
+     The app has five palettes and a light mode. This room has none of them,
+     on purpose: it is the one place in the product you have to be told about
+     to find, and a room you found by knowing a password should not look like
+     the rest of the building wearing a different coat.
+
+     So the tokens here are hardcoded rather than inherited, and nothing reads
+     data-palette or data-theme. Red and black, whatever the app was left in.
+     Walking through the door is supposed to feel like a change of pressure. */
   :root {
-    --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
-    --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
-    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
-  }
-  :root[data-theme="light"] {
-    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
-    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
-    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
+    color-scheme: dark;
+    --ground:#0a0507;        /* near-black, faintly warm — not a blue black */
+    --surface:#140a0d;
+    --surface-2:#1d0f13;
+    --ink:#f3e3e5;
+    --ink-2:#c09aa0;
+    --ink-3:#8a626a;
+    --line:#331a20;
+    --accent:#e02436;        /* the sign over the door */
+    --accent-soft:#2a1014;
+    --on-accent:#0a0507;
+    --dim:#7d1622;           /* the same red with the lights down */
   }
 
   * { box-sizing: border-box; }
@@ -96,17 +53,34 @@
   .sheet { max-width: 940px; margin: 0 auto; padding: clamp(28px, 6vw, 76px) clamp(20px, 5vw, 44px) 90px; }
 
   /* A manifest header: where you are, what's in stock, and the door back. */
-  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 20px;
+         flex-wrap: wrap; margin-bottom: 18px; }
   .back { font-family: ui-monospace, Consolas, monospace; font-size: 12px; text-decoration: none; color: var(--ink-3); }
-  .back:hover { color: var(--ink); }
+  .back:hover { color: var(--accent); }
   .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 11px; text-transform: uppercase;
-             letter-spacing: .2em; color: var(--ink-3); margin-bottom: 12px; }
-  h1 { font-size: clamp(28px, 5vw, 44px); letter-spacing: -.04em; line-height: 1.05; }
-  .tagline { color: var(--ink-2); margin: 12px 0 0; max-width: 46ch; font-size: 15.5px; }
+             letter-spacing: .2em; color: var(--dim); margin-bottom: 14px; }
 
-  .rule { height: 8px; margin: 34px 0 0;
+  /* The sign over the door.
+     It fills the width and it is the first thing in the room, because the whole
+     point of this page is the half-second where you realise the password worked.
+     Set in the same monospace everything else here uses — a stencil on a crate,
+     not a logo — and stretched to the edges so the size is the statement rather
+     than any decoration around it. */
+  h1 {
+    font-size: clamp(38px, 13.5vw, 132px); line-height: .92; letter-spacing: -.045em;
+    font-weight: 700; margin: 0; color: var(--ink); text-transform: uppercase;
+    display: flex; justify-content: space-between; gap: .06em;
+  }
+  h1 span { display: block; }
+  /* Justified by letter, so the word ends exactly where the page does at any
+     width. flex does the spacing; nothing is hardcoded per breakpoint. */
+  h1 .word { display: flex; justify-content: space-between; flex: 1 1 auto; }
+  .sign-2 { color: var(--accent); text-shadow: 0 0 34px rgba(224,36,54,.45); }
+  .tagline { color: var(--ink-2); margin: 18px 0 0; max-width: 46ch; font-size: 15.5px; }
+
+  .rule { height: 8px; margin: 30px 0 0;
     background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 11px);
-    border-bottom: 1px solid var(--ink-3); }
+    border-bottom: 1px solid var(--dim); }
 
   /* The counter, and the stock beside it. The slip used to run full width
      above the shelf, which meant the moment you scrolled to read what was for
@@ -172,6 +146,14 @@
            font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .soon { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; text-transform: uppercase;
           letter-spacing: .12em; color: var(--ink-3); }
+  /* The ask. Folded away until clicked — a shelf of open email boxes reads as
+     a mailing-list trap rather than a shop. */
+  .ask-box { margin-top: 14px; max-width: 420px; }
+  .ask-box[hidden] { display: none; }
+  .ask-box .ask-email { flex: 1 1 200px; }
+  .ask-note { margin-top: 9px; }
+  .item .btn.ask { font-size: 12px; padding: 8px 13px; }
+
   .foot { margin-top: 42px; color: var(--ink-3); font-size: 13px; max-width: 62ch; }
   .empty { padding: 40px 0; color: var(--ink-3); }
 
@@ -184,13 +166,19 @@
 
 <div class="sheet" id="sheet">
   <div class="top">
-    <div>
-      <p class="eyebrow" id="eyebrow">Style Engine &mdash; not on the menu</p>
-      <h1 id="shopName">The back room</h1>
-      <p class="tagline" id="shopTag"></p>
-    </div>
+    <p class="eyebrow">Style Engine &mdash; not on the menu</p>
     <a class="back" href="/">&larr; back to the app</a>
   </div>
+
+  <!-- The sign. Each letter is its own box so the two words stretch to the
+       exact width of the page at any size — the heading is the room. -->
+  <h1 aria-label="Secret Store">
+    <span class="word" aria-hidden="true"><span>S</span><span>E</span><span>C</span><span>R</span><span>E</span><span>T</span></span>
+  </h1>
+  <h1 aria-hidden="true">
+    <span class="word sign-2"><span>S</span><span>T</span><span>O</span><span>R</span><span>E</span></span>
+  </h1>
+  <p class="tagline" id="shopTag"></p>
   <div class="rule"></div>
 
   <div class="room">
@@ -245,7 +233,8 @@ async function load(){
   }
 
   const shop = data.shop || {};
-  if (shop.name) { $("#shopName").textContent = shop.name; document.title = shop.name + " — Style Engine"; }
+  // The sign is fixed — this room is called one thing. store.json's name is
+  // still what the *app* calls the shelf, so it isn't wasted.
   $("#shopTag").textContent = shop.tagline || "";
 
   const products = data.products || [];
@@ -261,9 +250,14 @@ async function load(){
     // numbering the rows by where they sat in the file meant that moving one
     // product silently renumbered every product under it.
     const cat = p.code || "SE-" + String(i + 1).padStart(2, "0");
+    // Nothing here is buyable through the app yet, so "not open yet" was the
+    // end of the conversation. Selling by hand means the shelf's job is to get
+    // the ask: the address goes on the waiting list tagged with the product,
+    // and waitlist.py --invite closes it in one command.
     const buy = p.status === "live" && p.url
       ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">Buy</a>`
-      : `<span class="soon">${p.kind === "merch" ? "Not printed yet" : "Not open yet"}</span>`;
+      : `<button class="btn ask" data-ask="${esc(p.id)}" data-name="${esc(p.name)}">${
+           p.kind === "merch" ? "Tell me when it's printed" : "Ask to buy"}</button>`;
     return `<article class="item" style="animation-delay:${.22 + i * .05}s">
       <div class="cat">${cat}</div>
       <div>
@@ -272,6 +266,7 @@ async function load(){
         <p class="blurb">${esc(p.blurb || "")}</p>
         ${p.detail ? `<p class="detail">${esc(p.detail)}</p>` : ""}
         ${(p.tags || []).length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        <div class="ask-box" id="ask-${esc(p.id)}" hidden></div>
       </div>
       <div class="right">
         <span class="price">${esc(money(p.price, p.currency))}</span>
@@ -280,10 +275,54 @@ async function load(){
     </article>`;
   }).join("");
 
+  $("#stock").querySelectorAll(".ask").forEach(btn =>
+    btn.addEventListener("click", () => askToBuy(btn.dataset.ask, btn.dataset.name, btn)));
+
   const soon = products.filter(p => p.status !== "live").length;
   $("#foot").textContent = soon
     ? `${products.length} things listed, ${soon} not buyable yet — there's no payment account behind this shop until an adult owns one. A code still works.`
     : `${products.length} things listed.`;
+}
+
+// One product, one address, onto the waiting list with the product in `source`
+// — so the list says who wants what rather than just who turned up.
+function askToBuy(id, name, button){
+  const host = $(`#ask-${CSS.escape(id)}`);
+  if (!host) return;
+  if (!host.hidden){ host.hidden = true; return; }
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="row-form">
+      <input type="email" class="ask-email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+      <button class="btn primary ask-go">Send</button>
+    </div>
+    <p class="note ask-note">I'll email you when ${esc(name)} is ready. Nothing else gets sent.</p>`;
+  const input = host.querySelector(".ask-email");
+  const note = host.querySelector(".ask-note");
+  input.focus();
+
+  const send = async () => {
+    const email = input.value.trim();
+    if (!email){ note.textContent = "Type your email address first."; return; }
+    host.querySelector(".ask-go").disabled = true;
+    note.textContent = "Sending…";
+    try {
+      const res = await fetch("/waitlist", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, note: `wants ${name}`, source: `back:${id}` }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(String(data.detail || res.status));
+      host.innerHTML = `<p class="note">Asked. I'll email <b>${esc(data.email)}</b> about ${esc(name)}.</p>`;
+      button.disabled = true;
+      button.textContent = "Asked";
+    } catch(e){
+      host.querySelector(".ask-go").disabled = false;
+      note.textContent = "That didn't go through. Try again in a moment.";
+    }
+  };
+  host.querySelector(".ask-go").addEventListener("click", send);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
 }
 
 async function redeem(){

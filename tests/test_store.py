@@ -105,7 +105,7 @@ check("a non-address is refused before any code lookup",
 
 print("\nthe back room")
 r = client.get("/store")
-check("the page is served", r.status_code == 200 and "back room" in r.text.lower(), r.status_code)
+check("the page is served", r.status_code == 200 and "secret store" in r.text.lower(), r.status_code)
 # "Not linked" means no anchor and no nav entry — the door is unmarked. The
 # code that navigates there on the keystroke obviously mentions the path, and
 # so does the comment explaining that this is a door and not a lock.
@@ -184,6 +184,32 @@ for pid, path in built.items():
     listed = any(p["id"] == pid for p in everything)
     check(f"{pid} is listed and its file is on disk", listed and path.exists(),
           {"listed": listed, "file": str(path), "exists": path.exists()})
+
+print("\nselling by hand needs a way to be asked")
+back = client.get("/store").text
+# "Not open yet" with no button is the end of the conversation. Route B — you
+# take the money yourself — only works if the shelf can collect the ask.
+for name, src in (("the app", page), ("the secret store", back)):
+    check(f"{name} offers a way to ask", 'data-ask=' in src, "a price with no way to act on it")
+    check(f"{name} tags the ask with the product",
+          "`store:${id}`" in src or "`back:${id}`" in src,
+          "the list has to say who wants *what*, not just who turned up")
+check("the ask is folded away until clicked",
+      '.lot-ask[hidden] { display: none; }' in page and '.ask-box[hidden] { display: none; }' in back,
+      "a shelf of open email boxes reads as a mailing-list trap")
+
+print("\nthe secret store is its own room")
+check("it says so, in letters", 'aria-label="Secret Store"' in back and "<title>SECRET STORE</title>" in back)
+check("locked to red and black",
+      "--accent:#e02436;" in back and "--ground:#0a0507;" in back)
+# Comments in there *mention* both, which is the point of the comments. What
+# matters is that no selector keys off either and no script reads them.
+_css = back.split("<style>")[1].split("</style>")[0]
+check("and reads neither the palette nor the theme",
+      ":root[data-palette" not in _css and ":root[data-theme" not in _css
+      and "getItem(\"style-engine-theme" not in back
+      and "getItem(\"style-engine-palette" not in back,
+      "a room you need a password to find shouldn't restyle with the app")
 
 print("\nthe counter")
 check("the app puts the code box in the aside, before the stock",

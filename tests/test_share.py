@@ -93,9 +93,10 @@ for bad, why in [("api.example.com", "no scheme"),
         check(f"{bad!r} is refused ({why})", True)
 
 print("\nasking for an address")
-check("the form and the code that posts it are one function",
+check("the form and the code that posts it are one function each",
       source.count("function waitlistCard") == 1 and source.count('fetch("/waitlist"') == 1,
-      "two copies of a form is two places to forget the privacy line")
+      "three things ask now — a 402, the shared card, and 'ask to buy' — so the "
+      "poster is shared and only the wording differs")
 check("a 402 still reaches it", "function renderWaitlist" in wired)
 check("and the shared page mounts it without needing one",
       "function mountShareWaitlist" in wired)
