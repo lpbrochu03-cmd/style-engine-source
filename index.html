@@ -173,14 +173,25 @@
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
   }
+  /* ============ the type rule ============
+
+     One rule, and it's the whole design: **the instrument speaks in monospace,
+     the writer's own words appear in serif.** Every heading, label, number and
+     button on this page is the machine talking about measurements, so all of it
+     is mono. The serif face is reserved — a sample sentence, a draft, a
+     generated message. It marks human text, and it never appears anywhere else.
+
+     This started the other way round, with serif headlines on a cream ground,
+     which is the house style of every AI-generated page on the internet right
+     now. Inverting it costs nothing and means something: you can tell at a
+     glance which words on screen are yours. */
   h1, h2, h3, h4 {
-    font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
-    font-weight: 600; text-wrap: balance; margin: 0;
-  }
-  /* Instrument chrome — panel titles in monospace; reading prose stays serif. */
-  .head h2, .card > h3 {
     font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
-    font-weight: 500; letter-spacing: -.01em;
+    font-weight: 500; text-wrap: balance; margin: 0; letter-spacing: -.02em;
+  }
+  /* Serif means a person wrote it. */
+  .draft, .specimen-line, .voice-sample, blockquote {
+    font-family: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
   }
   .mono, .num {
     font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
@@ -190,12 +201,32 @@
   button { font: inherit; }
 
   /* ============ intake overlay ============ */
+  /* Left-aligned and asymmetric. A centred stack — logo, headline, subhead,
+     rounded button — is the shape of every generated landing page there is,
+     and centring also fights the content: this page is about measuring lines
+     of text, and text is measured from a left margin. */
   .intake {
-    position: fixed; inset: 0; z-index: 50;
+    position: fixed; inset: 0; z-index: 50; overflow-y: auto;
     background: var(--ground);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 32px; gap: 34px; text-align: center;
+    display: grid; align-content: center;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    grid-template-areas: "brand brand" "hero actions" "rhythm actions" "note note";
+    column-gap: clamp(36px, 6vw, 96px); row-gap: 26px;
+    padding: clamp(28px, 6vw, 88px); text-align: left;
     transition: opacity .5s ease, transform .5s ease;
+  }
+  .intake-brand { grid-area: brand; }
+  .intake-hero { grid-area: hero; }
+  .rhythm { grid-area: rhythm; align-self: start; }
+  .intake-actions { grid-area: actions; align-self: center; }
+  .intake-note { grid-area: note; }
+  /* One column below the fold-width, in reading order. */
+  @media (max-width: 860px) {
+    .intake {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "brand" "hero" "rhythm" "actions" "note";
+      align-content: start; padding-top: clamp(36px, 9vw, 80px);
+    }
   }
   .intake.gone { opacity: 0; transform: scale(1.02); pointer-events: none; }
 
@@ -203,17 +234,21 @@
     display: flex; align-items: center; gap: 11px;
     opacity: 0; animation: rise .7s .05s ease forwards;
   }
-  .intake-brand .ruler { width: 30px; height: 30px; }
-  .intake-brand h1 { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
+  .intake-brand .ruler { width: 26px; height: 26px; }
+  .intake-brand h1 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .2em; }
 
-  .intake-hero { max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
+  .intake-hero { display: flex; flex-direction: column; gap: 20px; }
+  /* The headline is set to break where a person would breathe, not where the
+     box happens to end — 13ch holds it to three short lines at every size. */
   .intake-hero h2 {
-    font-size: clamp(30px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em;
+    max-width: 13ch;
+    font-size: clamp(30px, 5vw, 58px); line-height: 1.02; letter-spacing: -.045em;
+    font-weight: 500;
     opacity: 0; animation: rise .7s .12s ease forwards;
   }
-  .intake-hero h2 em { color: var(--accent); font-style: italic; }
+  .intake-hero h2 em { color: var(--accent); font-style: normal; }
   .intake-hero p {
-    margin: 0; color: var(--ink-2); font-size: 16.5px; line-height: 1.55;
+    margin: 0; color: var(--ink-2); font-size: 15.5px; line-height: 1.6; max-width: 46ch;
     opacity: 0; animation: rise .7s .22s ease forwards;
   }
 
@@ -222,18 +257,28 @@
   .rhythm .base { stroke: var(--line); stroke-width: 1; }
 
   .intake-actions {
-    width: min(520px, 92vw); display: flex; flex-direction: column; gap: 14px;
+    width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px;
     opacity: 0; animation: rise .7s .4s ease forwards;
   }
 
+  /* A ruled band, not a dashed rounded rectangle. The dashed box is the
+     universal upload widget; this is a slot on a form — a line you put
+     something on top of. */
   .dropzone {
-    border: 1.5px dashed var(--line); border-radius: 14px;
-    background: var(--surface); padding: 34px 28px;
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
-    cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease;
+    border: 0; border-top: 1px solid var(--ink-3); border-bottom: 1px solid var(--line);
+    border-radius: 0; background: none; padding: 20px 2px;
+    display: flex; align-items: center; gap: 14px; text-align: left;
+    cursor: pointer; transition: border-color .18s ease, padding-left .18s ease;
   }
-  .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.015); border-style: solid; }
+  .dropzone:hover, .dropzone.drag { border-top-color: var(--accent); padding-left: 10px; }
+  .dropzone .pin { color: var(--ink-3); width: 20px; height: 20px; flex: none; }
+  .dropzone:hover .pin, .dropzone.drag .pin { color: var(--accent); }
+  .dz-text { display: flex; flex-direction: column; gap: 2px; }
+
+  .btn {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 12.5px; letter-spacing: .02em;
+  }
   .dropzone .big { font-size: 16px; font-weight: 600; color: var(--ink); }
   .dropzone .small { font-size: 13px; color: var(--ink-3); }
   .dropzone .pin { width: 26px; height: 26px; color: var(--accent); }
@@ -244,7 +289,7 @@
   .paste-wrap { display: flex; flex-direction: column; gap: 10px; }
   textarea.paste {
     width: 100%; min-height: 92px; resize: vertical;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 0; background: var(--surface);
     color: var(--ink); padding: 13px 15px; font: inherit; font-size: 14.5px; line-height: 1.55;
     transition: border-color .15s ease;
   }
@@ -253,10 +298,11 @@
   .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .btn {
     appearance: none; border: 1px solid var(--line); background: var(--surface);
-    color: var(--ink); padding: 10px 18px; border-radius: 5px; cursor: pointer;
+    color: var(--ink); padding: 10px 16px; border-radius: 2px; cursor: pointer;
     font-size: 14px; font-weight: 500; transition: transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
   }
-  .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary:hover { color: var(--on-accent); opacity: .9; }
   .btn:active { transform: translateY(0); }
   /* One token instead of three rules: each palette names the colour that reads
      on its own accent, so a pale accent gets dark text without a special case. */
@@ -343,20 +389,52 @@
   .provenance b { color: var(--ink-2); font-weight: 600; }
 
   /* ============ cards / reveal ============ */
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 20px 22px; box-shadow: var(--shadow); }
-  .card > h3 { font-size: 15px; margin-bottom: 3px; }
-  .card > .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 18px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 16px; }
+  /* Sections are ruled, not boxed.
+
+     Everything here used to be a rounded card with a shadow, floating on a
+     tinted ground, arranged in a two-column grid — which is what every
+     generated page looks like, and it also lies about the content: a shadow
+     says "this object is above the page", and a measurement isn't an object.
+     A hairline rule and a label say "this is a section of a document", which
+     is what a specimen sheet or a lab notebook actually does. Same information,
+     no upholstery. */
+  .card {
+    background: none; border: 0; border-top: 1px solid var(--line);
+    border-radius: 0; padding: 18px 0 4px; box-shadow: none;
+  }
+  .card > h3 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--ink-3); font-weight: 600; margin-bottom: 3px;
+  }
+  .card > .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 16px 40px; }
 
   .reveal { opacity: 0; transform: translateY(12px); }
   .reveal.in { opacity: 1; transform: none; transition: opacity .5s ease, transform .5s ease; }
 
   /* stat tiles */
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px,1fr)); gap: 12px; }
-  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 15px 17px; display: flex; flex-direction: column; gap: 3px; }
-  .tile .label { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
-  .tile .value { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 27px; line-height: 1.1; letter-spacing: -.02em; }
-  .tile .unit { font-size: 13px; color: var(--ink-3); }
+  /* Measurements read as a calibration table, not as three big numbers in
+     boxes. The label leads, the number is right-aligned in tabular figures so
+     the decimal points line up down the column, and the unit sits after it in
+     the same size — the way any instrument prints a reading. A row is a fact;
+     a tile is a advertisement for a fact. */
+  .tiles { display: flex; flex-direction: column; }
+  .tile {
+    display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 16px;
+    padding: 11px 0; border-bottom: 1px solid var(--line); background: none; border-radius: 0;
+  }
+  .tile:last-child { border-bottom: 0; }
+  .tile .label {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2);
+  }
+  .tile .value {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums; font-size: 19px; line-height: 1.1;
+    letter-spacing: -.02em; text-align: right;
+  }
+  /* The unit belongs beside the number, on the same line, quietly. */
+  .tile .unit { font-size: 12px; color: var(--ink-3); grid-column: 1; margin-top: -6px; }
 
   /* writing over time — small multiples, one sparkline per metric */
   .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -408,7 +486,16 @@
   .row .fill { height: 100%; background: var(--data); border-radius: 4px; width: 0; transition: width .7s cubic-bezier(.22,1,.36,1); }
   .row .val { font-size: 12px; color: var(--ink-3); text-align: right; }
 
-  .readout { background: var(--accent-soft); border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; padding: 11px 14px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); margin-top: 16px; }
+  /* The app explaining a number it just showed you. It was a filled tinted
+     slab, which made the commentary the loudest thing on a page whose whole
+     point is the measurement — the note was outshouting the reading. Now it's
+     an indented margin note: one rule, no fill, and it sits behind the data
+     where a footnote belongs. */
+  .readout {
+    background: none; border-left: 1px solid var(--line); border-radius: 0;
+    padding: 2px 0 2px 14px; font-size: 13.5px; line-height: 1.55;
+    color: var(--ink-3); margin-top: 16px; max-width: 68ch;
+  }
   .readout strong { color: var(--ink); font-weight: 600; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -668,8 +755,10 @@
       <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
       </svg>
-      <span class="big">Drop a document, or click to choose</span>
-      <span class="small">.docx, .txt, .md &mdash; or your whole Drive/Takeout .zip</span>
+      <span class="dz-text">
+        <span class="big">Drop a document, or click to choose</span>
+        <span class="small">.docx, .txt, .md &mdash; or your whole Drive/Takeout .zip</span>
+      </span>
       <!-- .zip belongs in accept: handleFiles has always sent zips to the server,
            which unpacks them, but leaving the extension out of this list meant
            the file picker hid the one file a Drive export actually produces. -->

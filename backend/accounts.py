@@ -39,7 +39,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "accounts.db"
+import datadir
+
+DB_PATH = datadir.db_path("accounts.db")
 
 SIGNIN_TTL = 20 * 60             # a link is useful for twenty minutes
 SESSION_TTL = 30 * 24 * 60 * 60  # and staying signed in for a month is normal

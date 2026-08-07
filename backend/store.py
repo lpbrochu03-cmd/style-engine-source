@@ -28,7 +28,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "profiles.db"
+import datadir
+
+DB_PATH = datadir.db_path("profiles.db")
 
 # Keeps one enthusiastic uploader from filling the disk. Oldest goes first.
 MAX_PROFILES_PER_OWNER = 25

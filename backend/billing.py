@@ -33,7 +33,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "billing.db"
+import datadir
+
+DB_PATH = datadir.db_path("billing.db")
 
 # Pinned so a Stripe-side default change can't silently alter behaviour.
 STRIPE_API_VERSION = "2026-06-24.dahlia"
