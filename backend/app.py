@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 import accounts
@@ -1076,6 +1076,107 @@ def print_startup_state() -> None:
 
 
 print_startup_state()
+
+
+def _markdown_page(path: Path, title: str) -> str:
+    """The smallest thing that turns one of these two documents into a readable
+    page. Not a Markdown renderer — it handles the handful of constructs these
+    files actually use, and anything else falls through as text.
+
+    A dependency for this would be a dependency to keep updated forever, for two
+    pages that change twice a year.
+    """
+    import html as _html
+    import re
+
+    out, in_list, para = [], False, []
+
+    def flush_para():
+        # Source lines wrap at 80 characters; a paragraph ends at a blank line,
+        # not at a line break. One <p> per source line put a gap mid-sentence.
+        if para:
+            out.append(f"<p>{_html.escape(' '.join(para))}</p>")
+            para.clear()
+
+    def close_list():
+        nonlocal in_list
+        if in_list:
+            out.append("</ul>")
+            in_list = False
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        raw = line.rstrip()
+        if raw.startswith("- "):
+            flush_para()
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{_html.escape(raw[2:])}</li>")
+            continue
+        # A wrapped continuation of the bullet above, indented in the source.
+        if in_list and raw.startswith("  ") and raw.strip():
+            out[-1] = out[-1][:-len("</li>")] + " " + _html.escape(raw.strip()) + "</li>"
+            continue
+        if raw.startswith(("#", "---")) or not raw:
+            flush_para()
+            close_list()
+        if raw.startswith("### "):
+            out.append(f"<h3>{_html.escape(raw[4:])}</h3>")
+        elif raw.startswith("## "):
+            out.append(f"<h2>{_html.escape(raw[3:])}</h2>")
+        elif raw.startswith("# "):
+            out.append(f"<h1>{_html.escape(raw[2:])}</h1>")
+        elif raw.startswith("---"):
+            out.append("<hr>")
+        elif raw:
+            para.append(raw)
+    flush_para()
+    close_list()
+
+    body = "\n".join(out)
+    # Bold and italics after escaping, so the source can't inject markup.
+    body = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", body)
+    body = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<em>\1</em>", body)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{_html.escape(title)} — Style Engine</title>
+<style>
+  :root {{ color-scheme: light dark; }}
+  body {{ margin: 0 auto; padding: 48px 24px 80px; max-width: 68ch;
+         background: #e7e8e0; color: #191b14; line-height: 1.6;
+         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }}
+  h1, h2, h3 {{ font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+                font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }}
+  h1 {{ font-size: 30px; margin: 0 0 6px; }}
+  h2 {{ font-size: 13px; text-transform: uppercase; letter-spacing: .12em;
+        color: #7d8173; margin: 42px 0 10px; border-top: 1px solid #c5c7b9; padding-top: 20px; }}
+  h3 {{ font-size: 16px; margin: 26px 0 6px; }}
+  p, li {{ font-size: 15.5px; }}
+  hr {{ border: 0; border-top: 1px solid #c5c7b9; margin: 40px 0 20px; }}
+  a {{ color: #2b6141; }}
+  em {{ color: #4b4e43; }}
+  .back {{ font-family: ui-monospace, Consolas, monospace; font-size: 12.5px;
+           text-decoration: none; display: inline-block; margin-bottom: 34px; }}
+  @media (prefers-color-scheme: dark) {{
+    body {{ background: #14160f; color: #ecefe0; }}
+    h2 {{ color: #7f8472; border-color: #2f3325; }}
+    hr {{ border-color: #2f3325; }} a {{ color: #74c491; }} em {{ color: #b4b8a4; }}
+  }}
+</style></head><body><a class="back" href="/">&larr; Style Engine</a>
+{body}
+</body></html>"""
+
+
+@app.get("/privacy")
+def privacy():
+    """Served from the same PRIVACY.md that's in the repo, so the page and the
+    file can't drift apart."""
+    return HTMLResponse(_markdown_page(ROOT / "PRIVACY.md", "Privacy"))
+
+
+@app.get("/terms")
+def terms():
+    return HTMLResponse(_markdown_page(ROOT / "TERMS.md", "Terms"))
 
 
 @app.get("/")

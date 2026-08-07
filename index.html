@@ -828,7 +828,9 @@
            as. Empty and invisible on a server with no accounts. -->
       <div id="acct" class="acct"></div>
     </div>
-    <p class="rail-note">Reads your own work and reports what it finds. Generates nothing on your behalf and submits nothing anywhere.</p>
+    <p class="rail-note">Reads your own work and reports what it finds. Generates nothing on your behalf and submits nothing anywhere.<br>
+      <a href="/privacy" target="_blank" rel="noopener">Privacy</a> &middot;
+      <a href="/terms" target="_blank" rel="noopener">Terms</a></p>
   </nav>
 
   <main class="main">
@@ -1494,7 +1496,9 @@ function renderAccount(message, bad){
     <p class="who">Keep your work</p>
     <p class="msg">Right now it's saved in this browser only. Add an email and it follows you to any device &mdash; no password.</p>
     <input id="acctEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-    <button class="small-link" id="acctIn">Email me a sign-in link</button>${note}`;
+    <button class="small-link" id="acctIn">Email me a sign-in link</button>
+    <p class="msg">For 13 and over. <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+      &middot; <a href="/terms" target="_blank" rel="noopener">Terms</a></p>${note}`;
   $("#acctIn").addEventListener("click", sendSigninLink);
   $("#acctEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendSigninLink(); });
 }
@@ -1958,6 +1962,9 @@ function renderWaitlist(host, feature, detail){
         <button class="btn primary" id="wlGo">Ask for access</button>
       </div>
       <p class="wl-count" id="wlCount"></p>
+      <p class="wl-count">Your address is used to send you a key and nothing else. For 13 and over.
+        <a href="/privacy" target="_blank" rel="noopener">Privacy</a> &middot;
+        <a href="/terms" target="_blank" rel="noopener">Terms</a></p>
     </div>`;
 
   const submit = async () => {
