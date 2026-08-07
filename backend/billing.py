@@ -54,14 +54,14 @@ TIERS = {
     "feedback": {
         "rank": 1,
         "label": "Feedback",
-        "tagline": "Marks the draft you wrote.",
-        "includes": ["Draft Feedback"],
+        "tagline": "Marks the draft you wrote, and quizzes you on your notes.",
+        "includes": ["Draft Feedback", "Test Prep"],
     },
     "pro": {
         "rank": 2,
         "label": "Pro",
         "tagline": "Everything, including drafting in your voice.",
-        "includes": ["Draft Feedback", "Compose", "Model-read profile"],
+        "includes": ["Draft Feedback", "Test Prep", "Compose", "Model-read profile"],
     },
 }
 
@@ -70,6 +70,9 @@ TIERS = {
 # is one call per document in an upload.
 FEATURE_TIER = {
     "Draft Feedback": "feedback",
+    # Study tools sit together on the cheap tier: both mark or quiz work the
+    # student already did. Pro is the one that writes something new.
+    "Test Prep": "feedback",
     "Compose": "pro",
     "Model-read profile": "pro",
 }
@@ -127,6 +130,43 @@ def price_id(plan: str) -> str | None:
 def enabled() -> bool:
     """Billing is on only when there's a key and at least one price to sell."""
     return bool(api_key()) and any(price_id(p) for p in PLANS)
+
+
+# Short strings are refused rather than trusted: an owner key is a bearer token
+# for every paid feature, and `STYLE_ENGINE_OWNER_KEY=dev` on a public host is a
+# free account for whoever guesses it first.
+OWNER_KEY_MIN = 16
+
+
+def owner_key() -> str | None:
+    """A key that opens everything without going through Stripe.
+
+    The person running the server has to be able to use the thing they built,
+    and the moment Stripe keys are configured — which is the moment you start
+    testing checkout — the operator's own install starts answering 402 to the
+    operator. Same for handing a reviewer or a parent a working demo without
+    charging a card.
+
+        set STYLE_ENGINE_OWNER_KEY=<a long random string>
+
+    It's off unless set, so nothing changes for an install that doesn't use it.
+    """
+    key = (os.environ.get("STYLE_ENGINE_OWNER_KEY") or "").strip()
+    if not key:
+        return None
+    if len(key) < OWNER_KEY_MIN:
+        # ASCII: this prints to a Windows console running cp1252.
+        print(f"[billing] STYLE_ENGINE_OWNER_KEY is shorter than {OWNER_KEY_MIN} "
+              "characters - ignoring it. Use a long random string.")
+        return None
+    return key
+
+
+def is_owner(key: str | None) -> bool:
+    """Constant-time compare, so the owner key can't be found a character at a
+    time by timing the responses."""
+    owner = owner_key()
+    return bool(owner and key and secrets.compare_digest(key.strip(), owner))
 
 
 def _stripe():
@@ -301,6 +341,11 @@ def entitlement(key: str | None) -> dict:
         # Nothing is being sold, so nothing is withheld.
         return {"active": True, "tier": TOP_TIER, "plan": "free-mode",
                 "status": "billing-disabled", "renews_at": None}
+    # Checked before the database: the owner key is issued by the environment,
+    # not by Stripe, so there is no license row to find.
+    if is_owner(key):
+        return {"active": True, "tier": TOP_TIER, "plan": "owner",
+                "status": "owner", "renews_at": None}
     if not key:
         return {"active": False, "tier": None, "plan": None, "status": "no-key", "renews_at": None}
 

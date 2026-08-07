@@ -12,15 +12,14 @@ copy to keep in sync: edit `index.html` and run this again.
 
 What the flag changes, and why:
 
-* **Assignments and Test Prep are removed.** They're sample data with a "Sample"
-  badge on them. You know that; a stranger clicking a tab and finding someone
-  else's Health homework does not, and concludes the app is broken or fake.
-* **Compose is removed.** It needs a server holding a Claude API key. On a
-  static host there isn't one, and the fallback prints a terminal command —
-  fine for you, meaningless to the person you're trying to impress.
-* **The Mirror and Draft Feedback stay.** Both run entirely in the browser. The
-  Mirror is the whole pitch, and Feedback falls back to its in-browser scoring
-  when no server answers.
+* **Test Prep and Compose are removed.** Both read or write with the model, and
+  a static host has no server holding a key. Compose's fallback prints a
+  terminal command — fine for you, meaningless to the person you're trying to
+  impress; Test Prep has no offline half at all.
+* **The Mirror, Draft Feedback and Assignments stay.** All three run entirely in
+  the browser. The Mirror is the whole pitch, Feedback falls back to its
+  in-browser scoring when no server answers, and Assignments is a checklist held
+  in the visitor's own localStorage.
 
 Nothing else differs. The billing UI never appears because it only renders when
 a server says billing is configured, and no server is answering.

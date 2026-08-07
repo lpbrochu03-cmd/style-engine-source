@@ -14,10 +14,9 @@ One file, no server, no keys, no dependencies — drop the folder on any static
 host. The Mirror computes in the browser and Draft Feedback falls back to its
 in-browser scoring, so the shared page works with nothing behind it.
 
-It drops the Assignments and Test Prep panels, which are sample data, and
-Compose, which needs a server holding a Claude API key. A stranger clicking a
-tab and finding someone else's Health homework concludes the app is broken; the
-Mirror is the pitch, so the shared build is only the parts that actually run.
+It drops Test Prep and Compose, which both need a server holding a Claude API
+key. The Mirror, Draft Feedback and Assignments all run in the browser, so the
+shared build is exactly the parts that work with nothing behind them.
 
 ## Front door — works on anyone's export, no account
 
@@ -64,6 +63,66 @@ Essay.docx`). When one name dominates the export, `ingest.py` filters to it and
 drops classmates' shared files. When no name dominates — a personal Takeout,
 already single-author — it uses every document. A wrong `--name` falls back to
 using everything rather than failing.
+
+## Running the whole app locally
+
+```
+cd backend
+uvicorn app:app --port 8000        # then open http://localhost:8000
+```
+
+The server prints what it can and can't do as it boots, and `/health` says the
+same thing in JSON. Three settings decide it, all read from `backend/.env`:
+
+| Setting | What it turns on |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Compose and the model-graded Draft Feedback. Without it both answer 503 and say so; the Mirror is unaffected. |
+| `STYLE_ENGINE_OWNER_KEY` | A key that opens every paid feature without Stripe. Paste it into the app at any paywall → *Already subscribed?* → **Use key**. Must be 16+ characters; a shorter one is ignored, not trusted. |
+| `STYLE_ENGINE_ENV_FILE` | Which env file to read. Set it empty to read none — that's how the tests keep a real key off the network. |
+| `RESEND_API_KEY` | Sign-in links and license emails. Without a verified sending domain, set `STYLE_ENGINE_DEV_LINKS=1` and the link comes back in the response instead. |
+
+## Accounts
+
+Signing in is optional. Without it, work is filed under a random id the browser
+keeps — which is fine until you clear site data or pick up your phone. An
+account fixes that and nothing else.
+
+There are no passwords. You get a one-time link by email, it lasts 20 minutes,
+and clicking it starts a 30-day session. Both tokens are stored only as SHA-256
+hashes, so a copy of `accounts.db` can't be replayed as a login. Signing in on a
+browser that already has profiles moves them onto the account rather than
+appearing to lose them. `DELETE /account` removes the account and everything
+filed under it.
+
+The only thing kept is an email address, when the account was made, and when it
+was last used.
+
+## Taking money without Stripe
+
+```
+python backend/issue_key.py alex@example.com --plan pro_monthly --days 30
+python backend/issue_key.py --list
+python backend/issue_key.py --revoke se_xxxx
+```
+
+The app never asks how you were paid — access is a license key, and Stripe's
+webhook and this script write the same table. So cash, a bank transfer, or a
+parent-owned account all work: collect the money, run one command, send the key.
+No processor, no fees, nothing to integrate.
+
+What you give up is renewal. A manual key has no subscription behind it and
+expires on the day you set, so extending it is you running the command again.
+That's the right trade for the first few customers and the wrong one for the
+hundredth.
+
+**Why the owner key exists:** the day you configure Stripe is the day your own
+install starts answering 402 to *you*. It's also how a reviewer or a parent gets
+a working demo without a card.
+
+**Order of the gates:** a model-backed endpoint checks that the server can run
+the feature *before* it checks that you've paid. A server with no Claude key
+says "this isn't set up" to everyone rather than quoting a price for something
+that would have failed after the payment.
 
 ## Text demo (the validated corpus)
 
@@ -174,17 +233,25 @@ voice outright.
 
 - Recency weighting (exponential decay, ~120-day half-life) once samples carry
   timestamps — Drive export loses them, the Classroom API keeps them
-- The Assignments and Test Prep panels are still sample data. `build_share.py`
-  strips both from the published page, so no stranger sees them — but they're
-  still the weakest thing in the local app, and they either get real or get cut.
+- Assignments lives in one browser's localStorage. Moving it to the profile
+  store would make it follow a license across devices; nothing else needs to
+  change for that.
 - Before real money: the Stripe CLI (`stripe listen`) for an end-to-end webhook
   test, a Resend verified sending domain, and a live Stripe account. See
   `backend/BILLING.md` — the account has to belong to an adult.
 
-Done since: the browser app talks to the backend for profiling, Compose and
-Draft Feedback; profiles are stored per user and offered back on a return
-visit; the server has CORS, rate limits, and license-key email; the Mirror
-draws a writing-over-time series once it holds two or more profiles.
+Done since: the browser app talks to the backend for profiling, Compose, Draft
+Feedback and Test Prep; profiles are stored per user and offered back on a
+return visit; the server has CORS, rate limits, and license-key email; the
+Mirror draws a writing-over-time series once it holds two or more profiles.
+
+**No panel is a mock any more.** Assignments is a checklist you type into, kept
+in your own browser — it doesn't reach for a school account, because districts
+block that for every student anyway. Test Prep reads the notes or study guide
+you were actually given, ranks what's most likely to be tested with the reason
+drawn from that material ("the only item the guide labels KNOW THIS"), condenses
+it, and writes recall questions. It prepares you to sit a test; it never answers
+an assignment you're going to hand in.
 
 ### Account-based paths (only if this becomes a real product)
 

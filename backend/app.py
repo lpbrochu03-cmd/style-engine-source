@@ -35,6 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+import accounts
 import billing
 import emailer
 import ratelimit
@@ -70,7 +71,29 @@ def load_env_file(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-load_env_file(HERE / ".env")
+def env_file_path() -> Path | None:
+    """Which .env to read, if any.
+
+        set STYLE_ENGINE_ENV_FILE=C:\\deploy\\style-engine.env   # somewhere else
+        set STYLE_ENGINE_ENV_FILE=                              # don't read one
+
+    The empty case is what the tests use. Clearing `ANTHROPIC_API_KEY` out of
+    the environment is not enough to keep a test off the network once a real key
+    is sitting in `backend/.env`: this module loads that file at import, and the
+    test's own `os.environ.pop` happens before the import, so the key comes
+    straight back. A suite that can silently start making live model calls on
+    whichever machine happens to be configured isn't testing the code any more.
+    """
+    raw = os.environ.get("STYLE_ENGINE_ENV_FILE")
+    if raw is None:
+        return HERE / ".env"
+    raw = raw.strip()
+    return Path(raw) if raw else None
+
+
+_ENV_FILE = env_file_path()
+if _ENV_FILE:
+    load_env_file(_ENV_FILE)
 
 app = FastAPI(title="Style Engine API")
 
@@ -104,11 +127,24 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     # Named rather than "*" so the license key header is deliberate, and so the
     # list stays valid if credentialed requests are ever turned on.
-    allow_headers=["Content-Type", "X-License-Key", "X-Client-Id"],
+    allow_headers=["Content-Type", "X-License-Key", "X-Client-Id", "X-Session"],
 )
 
 billing.init()
 store.init()
+accounts.init()
+
+
+def account_of(session: str | None) -> dict | None:
+    """The signed-in account for this request, or None. One call, one place."""
+    return accounts.account_for_session(session)
+
+
+def owner_of(license_key: str | None, client_id: str | None, session: str | None) -> str | None:
+    """The storage owner for this request, honouring a session when there is one."""
+    who = account_of(session)
+    return store.owner_id(license_key, client_id, account_id=who["id"] if who else None)
+
 
 # The old shared snapshots.json held every profile this server ever built, and
 # GET /snapshots served the lot to anyone. Its rows are one machine's local
@@ -203,6 +239,7 @@ async def profile(
     files: list[UploadFile] = File(...),
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
     """Build a writing profile from uploaded .docx files or a .zip of them.
 
@@ -255,7 +292,7 @@ async def profile(
     # Saved under whoever uploaded it, so coming back to the app shows your
     # mirror instead of an empty dropzone. A caller with no license key and no
     # browser id gets their profile back and nothing is written down.
-    who = store.owner_id(x_license_key, x_client_id)
+    who = owner_of(x_license_key, x_client_id, x_session)
     if who:
         saved = store.save_profile(who, prof)
         store.add_snapshot(who, prof)
@@ -267,13 +304,15 @@ async def profile(
 # --------------------------------------------------------- the profile store
 
 
-def require_owner(license_key: str | None, client_id: str | None) -> str:
-    who = store.owner_id(license_key, client_id)
+def require_owner(license_key: str | None, client_id: str | None,
+                  session: str | None = None) -> str:
+    who = owner_of(license_key, client_id, session)
     if not who:
         raise HTTPException(
             400,
-            "Send an X-Client-Id header (any random id your app keeps) or a "
-            "license key — saved profiles are filed under one of the two.",
+            "Send an X-Session header (signed in), an X-Client-Id header (any "
+            "random id your app keeps), or a license key — saved profiles are "
+            "filed under one of the three.",
         )
     return who
 
@@ -282,19 +321,21 @@ def require_owner(license_key: str | None, client_id: str | None) -> str:
 def profiles_list(
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
     """Summaries of this caller's saved profiles, newest first."""
-    return store.list_profiles(require_owner(x_license_key, x_client_id))
+    return store.list_profiles(require_owner(x_license_key, x_client_id, x_session))
 
 
 @app.get("/profiles/latest")
 def profiles_latest(
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
     """The most recent one in full, or 404 for a first-time visitor. Declared
     before /profiles/{id} so 'latest' isn't read as an id."""
-    found = store.latest_profile(require_owner(x_license_key, x_client_id))
+    found = store.latest_profile(require_owner(x_license_key, x_client_id, x_session))
     if not found:
         raise HTTPException(404, "No saved profile yet.")
     return found
@@ -305,8 +346,9 @@ def profiles_get(
     profile_id: str,
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
-    found = store.get_profile(require_owner(x_license_key, x_client_id), profile_id)
+    found = store.get_profile(require_owner(x_license_key, x_client_id, x_session), profile_id)
     if not found:
         raise HTTPException(404, "No such profile.")
     return found
@@ -317,8 +359,9 @@ def profiles_delete(
     profile_id: str,
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
-    if not store.delete_profile(require_owner(x_license_key, x_client_id), profile_id):
+    if not store.delete_profile(require_owner(x_license_key, x_client_id, x_session), profile_id):
         raise HTTPException(404, "No such profile.")
     return {"deleted": profile_id}
 
@@ -327,37 +370,194 @@ def profiles_delete(
 def profiles_forget(
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
     """Delete everything stored for this caller — profiles and history both.
     Someone who uploaded their schoolwork to try a tool should be able to take
     it back without emailing anyone."""
-    return {"deleted": store.forget(require_owner(x_license_key, x_client_id))}
+    return {"deleted": store.forget(require_owner(x_license_key, x_client_id, x_session))}
 
 
-def anthropic_client():
-    """The SDK and a client, or a clear HTTP error saying why not.
+def model_ready() -> tuple[bool, str]:
+    """Can this server make a model call at all? `(ready, why not)`.
 
     `Anthropic()` constructs happily with no credentials and only fails when a
     request is actually sent — with a `TypeError`, not an API error. Unchecked,
     a server missing its key answers every paid call with a 500 and a stack
     trace, which reads as "the app is broken" rather than "this server isn't
-    finished being set up". So the check happens here, once, up front.
+    finished being set up".
     """
     try:
         import anthropic
     except ModuleNotFoundError:
-        raise HTTPException(500, "The anthropic SDK isn't installed on the server.")
+        return False, "The anthropic SDK isn't installed on this server."
     try:
         client = anthropic.Anthropic()
     except Exception as exc:
-        raise HTTPException(500, f"No API credentials — set ANTHROPIC_API_KEY. ({exc})")
+        return False, f"No API credentials on this server. ({exc})"
     if not (getattr(client, "api_key", None) or getattr(client, "auth_token", None)):
-        raise HTTPException(
-            503,
+        return False, (
             "This server has no Claude API key set, so Compose and Draft Feedback "
-            "can't run. The Style Mirror still works — it needs no key.",
+            "can't run. The Style Mirror still works — it needs no key."
         )
-    return anthropic, client
+    return True, ""
+
+
+def require_model(feature: str) -> None:
+    """Refuse a model-backed feature this server can't run — *before* the paywall.
+
+    Order matters here and it isn't only tidiness: with billing configured and no
+    Claude key set, asking for payment first means a visitor is quoted a price
+    for something that would have failed anyway, and the operator's own install
+    reports "you haven't paid" when the real problem is an unset key. Capability
+    first, then entitlement.
+    """
+    ready, why = model_ready()
+    if not ready:
+        raise HTTPException(503, {"error": "server_not_configured", "feature": feature, "message": why})
+
+
+# ----------------------------------------------------------------- accounts
+
+
+class SigninReq(BaseModel):
+    email: str
+    origin: str | None = None
+
+
+@app.post("/account/signin")
+def account_signin(
+    req: SigninReq,
+    request: Request,
+    background: BackgroundTasks,
+    x_client_id: str | None = Header(default=None),
+):
+    """Email a one-time sign-in link. No password, no signup step.
+
+    The answer is the same whether or not that address has an account. Saying
+    "no account found" would turn this endpoint into a way to check whether a
+    given person uses the app, which is not a question a stranger gets to ask.
+    """
+    email = accounts.normalize_email(req.email)
+    if not email:
+        raise HTTPException(400, "That doesn't look like an email address.")
+    # Rate limited on the address as well as the caller: without the first, one
+    # script can fill somebody else's inbox with sign-in links.
+    enforce("signin", request, None, x_client_id)
+    enforce("signin", request, None, f"email:{email}")
+
+    token = accounts.start_signin(email)
+    if not token:
+        raise HTTPException(400, "That doesn't look like an email address.")
+
+    base = (req.origin or "").rstrip("/")
+    if base and base not in ORIGINS:
+        raise HTTPException(400, "That origin isn't allowed for sign-in links.")
+    link = f"{base or emailer.app_url()}/?signin={token}"
+
+    returning = accounts.account_for_email_exists(email)
+    background.add_task(emailer.send_signin, email, link, returning)
+    # Reading the server's own console already means having the server, so
+    # printing it there costs nothing and makes a local install usable.
+    print(f"[accounts] sign-in link for {email}: {link}")
+
+    out = {"sent": emailer.enabled(), "email": email}
+    if accounts.dev_links():
+        out["link"] = link
+    elif not emailer.enabled():
+        out["note"] = ("This server has no email configured, so the link was printed to "
+                       "its console instead. Set RESEND_API_KEY to send it, or "
+                       "STYLE_ENGINE_DEV_LINKS=1 to return it here.")
+    return out
+
+
+class VerifyReq(BaseModel):
+    token: str
+
+
+@app.post("/account/verify")
+def account_verify(
+    req: VerifyReq,
+    x_license_key: str | None = Header(default=None),
+    x_client_id: str | None = Header(default=None),
+):
+    """Spend a sign-in link and hand back a session.
+
+    Anything this browser built before signing in is moved onto the account, so
+    signing in adds a home for your work instead of appearing to lose it.
+    """
+    result = accounts.verify_signin(req.token)
+    if not result:
+        raise HTTPException(400, "That sign-in link has expired or was already used. Ask for a new one.")
+
+    account = result["account"]
+    moved = store.claim(
+        store.owner_id(account_id=account["id"]),
+        store.owner_id(x_license_key, x_client_id),
+    )
+    return {"session": result["session"], "account": account, "claimed_profiles": moved}
+
+
+@app.get("/account")
+def account_me(x_session: str | None = Header(default=None)):
+    """Who this session belongs to, or `{"signed_in": false}`. Never a 401 —
+    "nobody is signed in" is the normal state of this app, not an error."""
+    who = account_of(x_session)
+    return {"signed_in": bool(who), "account": who}
+
+
+@app.post("/account/signout")
+def account_signout(x_session: str | None = Header(default=None)):
+    return {"signed_out": accounts.sign_out(x_session)}
+
+
+@app.delete("/account")
+def account_delete(x_session: str | None = Header(default=None)):
+    """Delete the account and everything filed under it, in that order of
+    intent: the writing data first, then the identity."""
+    who = account_of(x_session)
+    if not who:
+        raise HTTPException(401, "Not signed in.")
+    removed = store.forget(store.owner_id(account_id=who["id"]))
+    accounts.delete_account(who["id"])
+    return {"deleted_profiles": removed, "account_deleted": True}
+
+
+# ------------------------------------------------------------- assignments
+
+
+class AssignmentsReq(BaseModel):
+    rows: list = []
+
+
+@app.get("/assignments")
+def assignments_get(
+    x_license_key: str | None = Header(default=None),
+    x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
+):
+    return {"rows": store.get_assignments(require_owner(x_license_key, x_client_id, x_session))}
+
+
+@app.put("/assignments")
+def assignments_put(
+    req: AssignmentsReq,
+    x_license_key: str | None = Header(default=None),
+    x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
+):
+    """Replace the list. The browser owns it and sends all of it — one user's
+    checklist has no concurrent writers to merge."""
+    owner = require_owner(x_license_key, x_client_id, x_session)
+    return {"rows": store.save_assignments(owner, req.rows)}
+
+
+def anthropic_client():
+    """The SDK and a client, or a clear HTTP error saying why not."""
+    require_model("model")
+    import anthropic
+
+    return anthropic, anthropic.Anthropic()
 
 
 class ComposeReq(BaseModel):
@@ -377,6 +577,7 @@ def compose_draft(
     x_client_id: str | None = Header(default=None),
 ):
     """Draft a message in the profile's voice. Needs a Claude API key."""
+    require_model("Compose")
     require_feature(x_license_key, "Compose")
     # After the entitlement check, so a rate limit is something a paying user
     # hits and a stranger never reaches.
@@ -484,6 +685,7 @@ def feedback(
     x_client_id: str | None = Header(default=None),
 ):
     """Score a draft against an A/B rubric — real analysis, not keyword guessing."""
+    require_model("Draft Feedback")
     require_feature(x_license_key, "Draft Feedback")
     enforce("feedback", request, x_license_key, x_client_id)
     import json
@@ -507,23 +709,137 @@ def feedback(
     return json.loads(text)
 
 
+TESTPREP_SYSTEM = (
+    "You are helping a student study from material their teacher posted — notes, "
+    "a study guide, a review sheet. Do three things and nothing else.\n"
+    "1. Rank what is most likely to be tested, and justify each ranking from the "
+    "material itself: how often it appears, whether it's bolded or starred, "
+    "whether the guide says 'know this'. Rankings with no evidence in the text "
+    "are guesses dressed up as analysis — don't produce them.\n"
+    "2. Condense the material into a study summary, grouped by heading.\n"
+    "3. Write recall questions with answers, so they can test themselves. "
+    "Re-reading feels productive and isn't; retrieval is what works.\n"
+    "Only use what's in the material. Do not invent facts it doesn't contain, "
+    "and if it's too thin to rank anything, say so in the summary rather than "
+    "filling the space. You are preparing someone to sit a test themselves — "
+    "never write answers to an assignment they are going to hand in."
+)
+
+TESTPREP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "subject": {"type": "string"},
+        "topics": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "topic": {"type": "string"},
+                    "likelihood": {"type": "string", "enum": ["high", "medium", "low"]},
+                    "why": {"type": "string"},
+                },
+                "required": ["topic", "likelihood", "why"],
+                "additionalProperties": False,
+            },
+        },
+        "summary": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "heading": {"type": "string"},
+                    "points": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["heading", "points"],
+                "additionalProperties": False,
+            },
+        },
+        "questions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"q": {"type": "string"}, "a": {"type": "string"}},
+                "required": ["q", "a"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["subject", "topics", "summary", "questions"],
+    "additionalProperties": False,
+}
+
+
+class TestPrepReq(BaseModel):
+    material: str
+    about: str | None = None
+
+
+@app.post("/testprep")
+def testprep(
+    req: TestPrepReq,
+    request: Request,
+    x_license_key: str | None = Header(default=None),
+    x_client_id: str | None = Header(default=None),
+):
+    """Rank what a test is likely to cover, from the material the teacher posted.
+
+    Study help, not answers: it reads what the student was given and tells them
+    where to spend their evening.
+    """
+    require_model("Test Prep")
+    require_feature(x_license_key, "Test Prep")
+    enforce("testprep", request, x_license_key, x_client_id)
+    import json
+
+    # Checked before a client exists: too little material can't be ranked by
+    # anything, so spending a call to discover that is pure waste.
+    material = req.material.strip()
+    if len(material.split()) < 40:
+        raise HTTPException(400, "Paste more of the material — a few lines isn't enough to rank anything.")
+
+    anthropic, client = anthropic_client()
+
+    header = f"This is for: {req.about.strip()}\n\n" if (req.about or "").strip() else ""
+    try:
+        resp = client.messages.create(
+            model="claude-opus-5",
+            max_tokens=8192,
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": TESTPREP_SCHEMA}},
+            system=TESTPREP_SYSTEM,
+            messages=[{"role": "user", "content": f"{header}Here is the material:\n\n{material}"}],
+        )
+    except anthropic.APIStatusError as exc:
+        raise HTTPException(502, f"Claude API error {exc.status_code}: {exc.message}")
+
+    if resp.stop_reason == "refusal":
+        raise HTTPException(422, "The model declined this request.")
+    return json.loads("".join(b.text for b in resp.content if b.type == "text"))
+
+
 @app.get("/snapshots")
 def snapshots(
     x_license_key: str | None = Header(default=None),
     x_client_id: str | None = Header(default=None),
+    x_session: str | None = Header(default=None),
 ):
     """This caller's own profiles over time, oldest first — the raw material
     for a 'your writing is changing' view once there are a few."""
-    return store.snapshots(require_owner(x_license_key, x_client_id))
+    return store.snapshots(require_owner(x_license_key, x_client_id, x_session))
 
 
 @app.get("/health")
 def health():
     """Also reports which optional pieces are switched on, so a deploy can be
     checked without reading the environment off the host."""
+    ready, why = model_ready()
     return {
         "ok": True,
+        "model": ready,
+        # Why not, when not — so the page can say "this server has no key"
+        # instead of the browser guessing from a status code.
+        "model_detail": why or None,
         "billing": billing.enabled(),
+        "owner_unlock": bool(billing.owner_key()),
         "license_email": emailer.enabled(),
         "rate_limits": ratelimit.enabled(),
         "origins": ORIGINS,
@@ -683,6 +999,29 @@ async def billing_webhook(request: Request, background: BackgroundTasks):
 # Serve the front end from the same origin so its fetch("/compose") just works
 # — no CORS, no mixed-content. Open http://localhost:8000 and the whole app
 # runs here, drafting in-page instead of printing a command.
+def print_startup_state() -> None:
+    """Say what this server can and can't do, at boot.
+
+    Every line here is a switch that turns a feature on or off, and all of them
+    live in the environment. Without this, the first sign that the Claude key
+    never loaded is a user hitting Compose and finding a wall.
+    """
+    # ASCII only: the Windows console runs cp1252 and renders an em dash from a
+    # UTF-8 print as a stray character, which makes a startup banner look broken.
+    ready, why = model_ready()
+    print("[style-engine] Compose / Draft Feedback:", "ready" if ready else f"OFF - {why}")
+    print("[style-engine] billing:", "on" if billing.enabled() else "off (every feature open)")
+    if billing.enabled():
+        print("[style-engine] owner unlock:",
+              "on - paste STYLE_ENGINE_OWNER_KEY into the app's license box"
+              if billing.owner_key() else
+              "off - this server will charge you for your own features "
+              "(set STYLE_ENGINE_OWNER_KEY to unlock them)")
+
+
+print_startup_state()
+
+
 @app.get("/")
 def index():
     # The charset must be explicit. index.html is written as artifact-body

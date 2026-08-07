@@ -41,8 +41,16 @@ from collections import OrderedDict, deque
 DEFAULTS = {
     "compose": "40/hour",
     "feedback": "40/hour",
+    # Lower than the others on purpose: a test-prep call reads a whole study
+    # guide and writes a summary plus questions, so it's the most expensive
+    # single request this server makes.
+    "testprep": "20/hour",
     "profile": "10/hour",
     "checkout": "12/hour",
+    # Counted per caller *and* per address, so this is also the ceiling on how
+    # many links one inbox can be sent — which is what stops the endpoint being
+    # used to bother someone who never signed up.
+    "signin": "6/hour",
 }
 
 # All-callers ceilings, per endpoint. Roughly an order of magnitude above one
@@ -50,8 +58,10 @@ DEFAULTS = {
 GLOBAL_DEFAULTS = {
     "compose": "300/hour",
     "feedback": "300/hour",
+    "testprep": "150/hour",
     "profile": "120/hour",
     "checkout": "200/hour",
+    "signin": "200/hour",
 }
 
 # Bounds the memory a flood of distinct callers can occupy. Oldest-seen entries

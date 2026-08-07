@@ -32,6 +32,11 @@ sys.path.insert(0, str(ROOT))
 TMP = Path(tempfile.mkdtemp(prefix="se-billing-test-"))
 os.environ.pop("RESEND_API_KEY", None)          # nothing may be sent from a test
 os.environ["STYLE_ENGINE_RATE_LIMIT"] = "off"   # limits have their own test
+# backend/.env stays loaded here — unlike the other suites, this one talks to a
+# real Stripe sandbox and needs the price ids and webhook secret out of it. What
+# it must not inherit is anything that would let a request reach the model, or
+# an owner key that opens the paywall this file exists to test. Both are cleared
+# after the import that loads them.
 
 import billing, store                            # noqa: E402
 billing.DB_PATH = TMP / "billing.db"
@@ -39,6 +44,32 @@ store.DB_PATH = TMP / "profiles.db"
 
 import app as api                                # noqa: E402
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
+
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)   # the paywall must really be up
+
+# Past the last gate, a real client is never built: reaching that point is the
+# failure this marker makes visible, instead of a live call on a real key.
+MODEL_CALLED = 599
+
+
+def _refuse_model_call():
+    raise HTTPException(MODEL_CALLED, "a gate opened and the model would have been called")
+
+
+api.anthropic_client = _refuse_model_call
+
+
+def model_key(present: bool) -> None:
+    """Whether this server looks like it has a Claude key. Both states are under
+    test: with one, the paywall answers; without one, the 503 does."""
+    if present:
+        os.environ["ANTHROPIC_API_KEY"] = "sk-ant-not-a-real-key-tests-never-call-out"
+    else:
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+
+
+model_key(True)
 
 client = TestClient(api.app)
 SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
@@ -182,7 +213,7 @@ check("naming the tier that would cover it", detail.get("needs_tier") == "pro", 
 check("and the tier they're already on", detail.get("have_tier") == "feedback", detail)
 
 r = client.post("/feedback", headers={"X-License-Key": cheap}, json={"text": "x"})
-check("but it does buy Draft Feedback", r.status_code != 402, f"got {r.status_code}")
+check("but it does buy Draft Feedback", r.status_code == MODEL_CALLED, f"got {r.status_code}")
 
 # The paid-for split of prompts from answers is Pro-only; a free upload still
 # gets the pattern rules rather than nothing.
@@ -190,15 +221,22 @@ check("model-read profiling is Pro-only", billing.allows(cheap, "Model-read prof
 check("and Pro has it", billing.allows(key, "Model-read profile") is True)
 
 print("\nwhat the key unlocks")
-# No ANTHROPIC_API_KEY in this environment, so the honest answer past the
-# paywall is 503 "this server isn't set up", not 402 "you haven't paid" and
-# not a 500 stack trace. Which of those three you get is the whole point.
 r = client.post("/feedback", headers={"X-License-Key": key}, json={"text": "x"})
-check("an active key gets past the paywall", r.status_code != 402, f"got {r.status_code}")
-check("and hits a clear server-config error, not a crash", r.status_code == 503, r.text[:160])
-check("which says the Mirror still works", "Mirror" in r.text, r.text[:160])
+check("an active key gets past the paywall", r.status_code == MODEL_CALLED, f"got {r.status_code}")
 r = client.post("/feedback", headers={"X-License-Key": "se_someone_elses"}, json={"text": "x"})
 check("an invented key does not", r.status_code == 402, r.text[:120])
+
+print("\na server with no Claude key")
+# Take the key away and the honest answer is 503 "this server isn't set up" —
+# for a subscriber and a stranger alike, and before either is asked for money.
+# Which of 402, 503 and a 500 stack trace you get is the whole point.
+model_key(False)
+r = client.post("/feedback", headers={"X-License-Key": key}, json={"text": "x"})
+check("a subscriber gets a config error, not a crash", r.status_code == 503, r.text[:160])
+check("which says the Mirror still works", "Mirror" in r.text, r.text[:160])
+r = client.post("/feedback", headers={"X-License-Key": "se_someone_elses"}, json={"text": "x"})
+check("and nobody is charged for what it can't run", r.status_code == 503, r.text[:160])
+model_key(True)
 
 print("\ncancellation")
 r = signed_post({

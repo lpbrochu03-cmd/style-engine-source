@@ -20,6 +20,8 @@ profile.json
 .env
 .env.*
 !.env.example
+# Your copy of STYLE_ENGINE_OWNER_KEY — it opens every paid feature.
+OWNER-KEY.txt
 
 # Python
 __pycache__/

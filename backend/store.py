@@ -87,24 +87,69 @@ def init() -> None:
             )"""
         )
         conn.execute("CREATE INDEX IF NOT EXISTS snapshots_owner ON snapshots(owner, at)")
+        # The assignment checklist, for callers who have an account. Without one
+        # it stays in the browser's localStorage and never reaches this table.
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS assignments (
+                owner      TEXT PRIMARY KEY,
+                rows       TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )"""
+        )
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def owner_id(license_key: str | None = None, client_id: str | None = None) -> str | None:
-    """Hash whichever token identifies this caller. None when neither is sent,
+def owner_id(license_key: str | None = None, client_id: str | None = None,
+             account_id: str | None = None) -> str | None:
+    """Hash whichever token identifies this caller. None when none is sent,
     which means nothing is stored — better than filing everyone's profile under
     a shared bucket keyed on an IP that changes and is shared by a whole school.
 
-    The license key wins when both are present, so a subscriber's profiles
-    follow the subscription across their devices.
+    Precedence is strongest-claim-first: an account is a verified email address,
+    a license key is proof of payment, and a client id is only a string the
+    browser made up. So a signed-in subscriber's work follows the account, and
+    signing in on a new laptop brings the profiles with it.
+
+    Changing this order would re-file existing rows under a different hash and
+    orphan them, so `claim()` moves data deliberately instead.
     """
-    token = (license_key or "").strip() or (client_id or "").strip()
+    token = ((account_id or "").strip() and f"acct:{account_id.strip()}") \
+        or (license_key or "").strip() or (client_id or "").strip()
     if not token or len(token) < 8:
         return None
     return hashlib.sha256(f"style-engine|{token}".encode("utf-8")).hexdigest()
+
+
+def claim(new_owner: str, old_owner: str | None) -> int:
+    """Move one owner's rows onto another. Used when a browser that already has
+    profiles signs in for the first time.
+
+    Without this, signing in looks like data loss: the profiles are still there,
+    filed under the browser id, but the app is now asking under the account id
+    and finds nothing. Rows are moved rather than copied, and an owner that
+    already has an assignment list keeps it — the account is the survivor in a
+    conflict, because it's the one the user will keep using.
+    """
+    if not old_owner or not new_owner or old_owner == new_owner:
+        return 0
+    with _conn() as conn:
+        moved = conn.execute(
+            "UPDATE profiles SET owner = ? WHERE owner = ?", (new_owner, old_owner)
+        ).rowcount
+        conn.execute("UPDATE snapshots SET owner = ? WHERE owner = ?", (new_owner, old_owner))
+        has = conn.execute(
+            "SELECT 1 FROM assignments WHERE owner = ?", (new_owner,)
+        ).fetchone()
+        if has:
+            conn.execute("DELETE FROM assignments WHERE owner = ?", (old_owner,))
+        else:
+            conn.execute(
+                "UPDATE assignments SET owner = ? WHERE owner = ?", (new_owner, old_owner)
+            )
+    return moved
 
 
 def _summary(row: sqlite3.Row) -> dict:
@@ -190,7 +235,64 @@ def forget(owner: str) -> int:
     with _conn() as conn:
         removed = conn.execute("DELETE FROM profiles WHERE owner = ?", (owner,)).rowcount
         conn.execute("DELETE FROM snapshots WHERE owner = ?", (owner,))
+        conn.execute("DELETE FROM assignments WHERE owner = ?", (owner,))
     return removed
+
+
+# ------------------------------------------------------------- the checklist
+
+# One row per owner holding the whole list as JSON. The browser owns this list
+# and sends all of it on every change; a table of individual assignments would
+# buy per-row updates that nothing here needs, and sync conflicts that a
+# single-user checklist can't produce.
+MAX_ASSIGNMENTS = 200
+MAX_FIELD = 200
+
+
+def clean_assignments(rows) -> list[dict]:
+    """Whatever arrived, reduced to the shape this stores. Anything unexpected
+    is dropped rather than rejected — a checklist is not worth failing a request
+    over, and this text is going straight back out to a browser."""
+    out = []
+    if not isinstance(rows, list):
+        return out
+    for row in rows[:MAX_ASSIGNMENTS]:
+        if not isinstance(row, dict):
+            continue
+        course, title = str(row.get("course", ""))[:MAX_FIELD], str(row.get("title", ""))[:MAX_FIELD]
+        if not course and not title:
+            continue
+        out.append({
+            "id": str(row.get("id", ""))[:64] or uuid.uuid4().hex,
+            "course": course,
+            "title": title,
+            "due": str(row.get("due", ""))[:10],
+            "done": bool(row.get("done")),
+        })
+    return out
+
+
+def save_assignments(owner: str, rows) -> list[dict]:
+    cleaned = clean_assignments(rows)
+    with _conn() as conn:
+        conn.execute(
+            """INSERT INTO assignments (owner, rows, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(owner) DO UPDATE SET rows = excluded.rows,
+                                                updated_at = excluded.updated_at""",
+            (owner, json.dumps(cleaned, ensure_ascii=False), _now()),
+        )
+    return cleaned
+
+
+def get_assignments(owner: str) -> list[dict]:
+    with _conn() as conn:
+        row = conn.execute("SELECT rows FROM assignments WHERE owner = ?", (owner,)).fetchone()
+    if not row:
+        return []
+    try:
+        return clean_assignments(json.loads(row["rows"]))
+    except ValueError:
+        return []
 
 
 def add_snapshot(owner: str, profile: dict, at: str | None = None) -> None:

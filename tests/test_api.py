@@ -20,7 +20,17 @@ os.environ["STRIPE_API_KEY"] = "rk_test_fake"
 os.environ["STRIPE_PRICE_PRO_MONTHLY"] = "price_fake"
 os.environ["STYLE_ENGINE_ORIGINS"] = "http://localhost:8000,https://styleengine.example"
 os.environ["STYLE_ENGINE_LIMIT_PROFILE"] = "3/minute"
-os.environ.pop("ANTHROPIC_API_KEY", None)
+# Keep backend/.env from handing a real key to the app at import. Popping
+# ANTHROPIC_API_KEY out of the environment stopped being enough the moment a
+# developer had a real one on disk — the import puts it straight back, and a
+# suite that can quietly start making live model calls isn't a suite.
+os.environ["STYLE_ENGINE_ENV_FILE"] = ""
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)   # the paywall must really be up
+# A key that is present but obviously fake. The endpoints check that a key
+# exists before they check that you've paid, so without one every gate test
+# would be answered by "this server isn't configured" instead of the paywall.
+# Nothing calls out: 402 lands first, and anthropic_client is stubbed below.
+os.environ["ANTHROPIC_API_KEY"] = "sk-ant-not-a-real-key-tests-never-call-out"
 # If a real Resend key is in the environment, clear it — the test exercises the
 # dormant path and must not be able to send anything.
 os.environ.pop("RESEND_API_KEY", None)
@@ -31,9 +41,31 @@ store.DB_PATH = TMP / "profiles.db"
 
 import app as api                # noqa: E402
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
 
 client = TestClient(api.app)
 ok, fail = 0, 0
+
+# The last line of defence. Every test here is about a gate, so if a request
+# ever reaches the point of building a real client, that is itself the failure —
+# and it shows up as a 599 rather than as a charge on someone's account.
+MODEL_CALLED = 599
+
+
+def _refuse_model_call():
+    raise HTTPException(MODEL_CALLED, "a gate opened and the model would have been called")
+
+
+api.anthropic_client = _refuse_model_call
+
+
+def model_key(present: bool) -> None:
+    """Switch the server between 'has a Claude key' and 'doesn't'. Read at call
+    time, so flipping it between requests is enough — no reimport."""
+    if present:
+        os.environ["ANTHROPIC_API_KEY"] = "sk-ant-not-a-real-key-tests-never-call-out"
+    else:
+        os.environ.pop("ANTHROPIC_API_KEY", None)
 
 
 def check(label, cond, detail=""):
@@ -137,6 +169,59 @@ r = client.post("/compose", headers={**ALICE, "X-License-Key": "se_not_a_real_ke
                 json={"profile": prof, "intent": "ask for a shift swap"})
 check("an invented license key is rejected", r.status_code == 402, r.text[:200])
 check("status says unknown-key", r.json()["detail"]["status"] == "unknown-key", r.text[:200])
+
+print("\ntest prep")
+STUDY = " ".join(["Helicase unzips the helix and primase lays an RNA primer."] * 12)
+r = client.post("/testprep", headers=ALICE, json={"material": STUDY})
+check("test prep is paid", r.status_code == 402, r.text[:200])
+check("and it's on the cheap tier, with Draft Feedback",
+      r.json()["detail"]["needs_tier"] == "feedback", r.text[:200])
+check("the catalog sells it there too",
+      client.get("/billing/config").json()["features"]["Test Prep"] == "feedback")
+os.environ["STYLE_ENGINE_OWNER_KEY"] = OWNER_FOR_PREP = "se_owner_" + "p" * 24
+r = client.post("/testprep", headers={**ALICE, "X-License-Key": OWNER_FOR_PREP},
+                json={"material": "too short to rank"})
+check("thin material is a clear 400, not a wasted model call",
+      r.status_code == 400, r.text[:200])
+r = client.post("/testprep", headers={**ALICE, "X-License-Key": OWNER_FOR_PREP}, json={"material": STUDY})
+check("enough material gets past every gate", r.status_code == MODEL_CALLED, r.text[:200])
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)
+
+print("\ncapability is checked before payment")
+# A server with no Claude key cannot run Compose for anyone, paid or not. Asking
+# such a server for money first is selling something that would have failed.
+model_key(False)
+r = client.post("/compose", headers=ALICE, json={"profile": prof, "intent": "ask for a shift swap"})
+check("no key on the server is 503, not 402", r.status_code == 503, r.text[:200])
+check("and it says so plainly", r.json()["detail"]["error"] == "server_not_configured", r.text[:200])
+check("naming the feature that's off", r.json()["detail"]["feature"] == "Compose", r.text[:200])
+check("the health endpoint agrees", client.get("/health").json()["model"] is False)
+model_key(True)
+r = client.post("/compose", headers=ALICE, json={"profile": prof, "intent": "ask for a shift swap"})
+check("with a key, the paywall is what answers", r.status_code == 402, r.text[:200])
+check("and health says the model is ready", client.get("/health").json()["model"] is True)
+
+print("\nowner unlock")
+# The person running the server has to be able to use it. Without this, the day
+# you configure Stripe is the day your own install starts charging you.
+check("off unless set", billing.owner_key() is None)
+os.environ["STYLE_ENGINE_OWNER_KEY"] = "short"
+check("a short key is refused, not trusted", billing.owner_key() is None)
+OWNER = "se_owner_" + "k" * 24
+os.environ["STYLE_ENGINE_OWNER_KEY"] = OWNER
+check("a long one is accepted", billing.owner_key() == OWNER)
+ent = billing.entitlement(OWNER)
+check("the owner is entitled", ent["active"] is True and ent["status"] == "owner", ent)
+check("at the top tier", ent["tier"] == billing.TOP_TIER, ent)
+check("which reaches Compose", billing.allows(OWNER, "Compose") is True)
+r = client.post("/compose", headers={**ALICE, "X-License-Key": OWNER},
+                json={"profile": prof, "intent": "ask for a shift swap"})
+check("and gets past the paywall in a real request", r.status_code == MODEL_CALLED, r.text[:200])
+r = client.post("/compose", headers={**ALICE, "X-License-Key": OWNER + "x"},
+                json={"profile": prof, "intent": "ask for a shift swap"})
+check("a near-miss key does not", r.status_code == 402, r.text[:200])
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)
+check("and it's gone once unset", billing.allows(OWNER, "Compose") is False)
 
 print("\nrate limit")
 # One upload already spent; the limit is 3/minute for this caller.

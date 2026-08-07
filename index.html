@@ -1,48 +1,168 @@
 <title>Style Engine</title>
 
+<script>
+  /* Palette and light/dark, applied before the stylesheet is parsed. Doing this
+     down with the rest of the app would repaint the whole page a moment after
+     it appeared, which is the flash every themed site has and none of them
+     wants. Deliberately dependency-free and fail-quiet: private mode blocks
+     localStorage, and the answer to that is the default look, not an error. */
+  try {
+    var p = localStorage.getItem("style-engine-palette");
+    if (p) document.documentElement.setAttribute("data-palette", p);
+    var t = localStorage.getItem("style-engine-theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+
 <style>
-  /* ============ tokens ============ */
+  /* ============ tokens ============
+
+     Two independent axes. A **palette** says what the instrument is made of;
+     **light/dark** says whether the lights are on. Each palette below declares
+     both sets at once — `--l-*` for daylight, `--d-*` for dark — and the three
+     resolver rules at the end are the only place that decides which set is
+     live. So a new palette is one block of colour, not a fourth copy of the
+     switching logic, and it can't drift out of sync with the others.
+
+     Every palette is a real surface someone writes on or measures with. That's
+     the constraint that keeps this from being a hue slider: the colours have to
+     come from somewhere. --accent is the instrument's own mark, --clay means
+     something is wrong, --amber means look at this, --good means it went well.
+     Those four have to stay tellable apart inside every palette. */
+
+  /* Sage — a drafting table. Olive paper, forest ink. The original, and the
+     default for anyone who never opens the picker. */
+  :root, :root[data-palette="sage"] {
+    --l-ground:#e7e8e0; --l-surface:#f4f5ef; --l-surface-2:#dcded3;
+    --l-ink:#191b14; --l-ink-2:#4b4e43; --l-ink-3:#7d8173; --l-line:#c5c7b9;
+    --l-accent:#2b6141; --l-accent-soft:#d6e3d8; --l-on-accent:#f4f5ef;
+    --l-amber:#8a6412; --l-amber-soft:#eadfc4;
+    --l-good:#2b6141;  --l-good-soft:#d6e3d8;
+    --l-clay:#a3472f;  --l-clay-soft:#ecd8d0; --l-pay:#1b4230;
+    --d-ground:#14160f; --d-surface:#1c1e16; --d-surface-2:#24271c;
+    --d-ink:#ecefe0; --d-ink-2:#b4b8a4; --d-ink-3:#7f8472; --d-line:#2f3325;
+    --d-accent:#74c491; --d-accent-soft:#1c2a1e; --d-on-accent:#14160f;
+    --d-amber:#d2a54c; --d-amber-soft:#2a2413;
+    --d-good:#74c491;  --d-good-soft:#1c2a1e;
+    --d-clay:#d68466;  --d-clay-soft:#2c1a13; --d-pay:#19402d;
+  }
+
+  /* Newsprint — grey stock, black ink. The red is the editor's pencil, so it
+     stays reserved for what's wrong; the accent is the ink itself. Dark mode
+     inverts to the press plate: white ink, black paper. */
+  :root[data-palette="newsprint"] {
+    --l-ground:#e6e5e1; --l-surface:#f2f1ed; --l-surface-2:#d9d7d1;
+    --l-ink:#17171a; --l-ink-2:#4a4a50; --l-ink-3:#7c7c84; --l-line:#c5c3bc;
+    --l-accent:#22222a; --l-accent-soft:#dcdad4; --l-on-accent:#f2f1ed;
+    --l-amber:#8a5f12; --l-amber-soft:#ecdfc4;
+    --l-good:#2f6048;  --l-good-soft:#d8e5de;
+    --l-clay:#a5342a;  --l-clay-soft:#f0d9d5; --l-pay:#22222a;
+    --d-ground:#131316; --d-surface:#1b1b1f; --d-surface-2:#232329;
+    --d-ink:#eceae4; --d-ink-2:#b0aea8; --d-ink-3:#7d7b76; --d-line:#2e2e35;
+    --d-accent:#e8e6df; --d-accent-soft:#26262c; --d-on-accent:#131316;
+    --d-amber:#d9ab55; --d-amber-soft:#2a2314;
+    --d-good:#79c39e;  --d-good-soft:#16281f;
+    --d-clay:#e07a68;  --d-clay-soft:#2e1a17; --d-pay:#26262c;
+  }
+
+  /* Blueprint — drafting paper in daylight; an actual cyanotype after dark,
+     which is the one palette here that changes what the page *is* rather than
+     how bright it is. */
+  :root[data-palette="blueprint"] {
+    --l-ground:#eaeef4; --l-surface:#f6f8fb; --l-surface-2:#dbe2ec;
+    --l-ink:#10192b; --l-ink-2:#3d4b63; --l-ink-3:#6f7c94; --l-line:#bfcada;
+    --l-accent:#1b4f8f; --l-accent-soft:#d5e2f2; --l-on-accent:#f6f8fb;
+    --l-amber:#8a6412; --l-amber-soft:#ecdfc4;
+    --l-good:#1f6b57;  --l-good-soft:#d3e8e1;
+    --l-clay:#a33f3f;  --l-clay-soft:#f0d9d9; --l-pay:#123a6b;
+    --d-ground:#0b1f38; --d-surface:#102748; --d-surface-2:#163055;
+    --d-ink:#e8f0fb; --d-ink-2:#a9bdd8; --d-ink-3:#7288a8; --d-line:#1e3b64;
+    --d-accent:#7fb2f0; --d-accent-soft:#14294a; --d-on-accent:#0b1f38;
+    --d-amber:#d9ab55; --d-amber-soft:#2b2415;
+    --d-good:#6fc7ad;  --d-good-soft:#123029;
+    --d-clay:#e08b8b;  --d-clay-soft:#33191c; --d-pay:#14335c;
+  }
+
+  /* Ink — fountain pen on cool paper: iris for the accent, yama-budo red for
+     what's wrong. Both are ink colours you can actually buy. */
+  :root[data-palette="ink"] {
+    --l-ground:#ecebf0; --l-surface:#f7f6fa; --l-surface-2:#e0dde8;
+    --l-ink:#1a1725; --l-ink-2:#4a4560; --l-ink-3:#7b7590; --l-line:#cbc6d6;
+    --l-accent:#55408c; --l-accent-soft:#e0daf0; --l-on-accent:#f7f6fa;
+    --l-amber:#8a6412; --l-amber-soft:#ecdfc4;
+    --l-good:#2f6b52;  --l-good-soft:#d7e7de;
+    --l-clay:#a03a5c;  --l-clay-soft:#f0d8e2; --l-pay:#372a63;
+    --d-ground:#131120; --d-surface:#1a1729; --d-surface-2:#221e34;
+    --d-ink:#ece9f5; --d-ink-2:#b2acc6; --d-ink-3:#7d7794; --d-line:#2d2743;
+    --d-accent:#a48ce8; --d-accent-soft:#221c3a; --d-on-accent:#131120;
+    --d-amber:#d9ab55; --d-amber-soft:#2a2314;
+    --d-good:#77c8a4;  --d-good-soft:#16281f;
+    --d-clay:#e086ab;  --d-clay-soft:#2e1722; --d-pay:#2a2150;
+  }
+
+  /* Slate — the quiet one. A machined instrument panel: cool greys, steel
+     accent, everything warm reserved for a warning. */
+  :root[data-palette="slate"] {
+    --l-ground:#e4e6e7; --l-surface:#f1f3f4; --l-surface-2:#d6dadc;
+    --l-ink:#14181a; --l-ink-2:#444b4f; --l-ink-3:#757d82; --l-line:#bcc3c6;
+    --l-accent:#35586b; --l-accent-soft:#d6e0e6; --l-on-accent:#f1f3f4;
+    --l-amber:#8a6a1f; --l-amber-soft:#ecdfc4;
+    --l-good:#2f6b52;  --l-good-soft:#d7e7de;
+    --l-clay:#9c4a34;  --l-clay-soft:#f0dbd4; --l-pay:#24404e;
+    --d-ground:#101315; --d-surface:#171b1e; --d-surface-2:#1f2427;
+    --d-ink:#e9edef; --d-ink-2:#adb5b9; --d-ink-3:#788085; --d-line:#2a3034;
+    --d-accent:#8fb4c9; --d-accent-soft:#182a34; --d-on-accent:#101315;
+    --d-amber:#d4a95e; --d-amber-soft:#2a2314;
+    --d-good:#78c3a2;  --d-good-soft:#16281f;
+    --d-clay:#dd8a70;  --d-clay-soft:#2e1a15; --d-pay:#1d3441;
+  }
+
+  /* The resolver. Written once; every palette above flows through it. */
   :root {
-    --ground: #e7e8e0; --surface: #f4f5ef; --surface-2: #dcded3;
-    --ink: #191b14; --ink-2: #4b4e43; --ink-3: #7d8173; --line: #c5c7b9;
-    --accent: #2b6141; --accent-soft: #d6e3d8;
-    --amber: #8a6412; --amber-soft: #eadfc4;
-    --good: #2b6141; --good-soft: #d6e3d8;
-    --clay: #a3472f; --clay-soft: #ecd8d0;
-    --data: #2b6141;
+    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
+    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
+    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
+    --amber: var(--l-amber); --amber-soft: var(--l-amber-soft);
+    --good: var(--l-good); --good-soft: var(--l-good-soft);
+    --clay: var(--l-clay); --clay-soft: var(--l-clay-soft);
+    --data: var(--l-accent); --pay: var(--l-pay);
     --shadow: 0 1px 0 rgba(25,27,20,.05);
     --shadow-lg: 0 10px 40px rgba(25,27,20,.16);
   }
+  /* The OS preference, unless the reader has said otherwise on this device. */
   @media (prefers-color-scheme: dark) {
-    :root {
-      --ground: #14160f; --surface: #1c1e16; --surface-2: #24271c;
-      --ink: #ecefe0; --ink-2: #b4b8a4; --ink-3: #7f8472; --line: #2f3325;
-      --accent: #74c491; --accent-soft: #1c2a1e;
-      --amber: #d2a54c; --amber-soft: #2a2413;
-      --good: #74c491; --good-soft: #1c2a1e;
-      --clay: #d68466; --clay-soft: #2c1a13;
-      --data: #74c491;
+    :root:not([data-theme="light"]) {
+      --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
+      --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
+      --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
+      --amber: var(--d-amber); --amber-soft: var(--d-amber-soft);
+      --good: var(--d-good); --good-soft: var(--d-good-soft);
+      --clay: var(--d-clay); --clay-soft: var(--d-clay-soft);
+      --data: var(--d-accent); --pay: var(--d-pay);
       --shadow: 0 1px 0 rgba(0,0,0,.4);
       --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
     }
   }
+  /* Said otherwise. Last, so an explicit choice beats the OS either way. */
   :root[data-theme="dark"] {
-    --ground: #14160f; --surface: #1c1e16; --surface-2: #24271c;
-    --ink: #ecefe0; --ink-2: #b4b8a4; --ink-3: #7f8472; --line: #2f3325;
-    --accent: #74c491; --accent-soft: #1c2a1e;
-    --amber: #d2a54c; --amber-soft: #2a2413;
-    --good: #74c491; --good-soft: #1c2a1e;
-    --clay: #d68466; --clay-soft: #2c1a13; --data: #74c491;
+    --ground: var(--d-ground); --surface: var(--d-surface); --surface-2: var(--d-surface-2);
+    --ink: var(--d-ink); --ink-2: var(--d-ink-2); --ink-3: var(--d-ink-3); --line: var(--d-line);
+    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft); --on-accent: var(--d-on-accent);
+    --amber: var(--d-amber); --amber-soft: var(--d-amber-soft);
+    --good: var(--d-good); --good-soft: var(--d-good-soft);
+    --clay: var(--d-clay); --clay-soft: var(--d-clay-soft);
+    --data: var(--d-accent); --pay: var(--d-pay);
     --shadow: 0 1px 0 rgba(0,0,0,.4);
     --shadow-lg: 0 12px 48px rgba(0,0,0,.6);
   }
   :root[data-theme="light"] {
-    --ground: #e7e8e0; --surface: #f4f5ef; --surface-2: #dcded3;
-    --ink: #191b14; --ink-2: #4b4e43; --ink-3: #7d8173; --line: #c5c7b9;
-    --accent: #2b6141; --accent-soft: #d6e3d8;
-    --amber: #8a6412; --amber-soft: #eadfc4;
-    --good: #2b6141; --good-soft: #d6e3d8;
-    --clay: #a3472f; --clay-soft: #ecd8d0; --data: #2b6141;
+    --ground: var(--l-ground); --surface: var(--l-surface); --surface-2: var(--l-surface-2);
+    --ink: var(--l-ink); --ink-2: var(--l-ink-2); --ink-3: var(--l-ink-3); --line: var(--l-line);
+    --accent: var(--l-accent); --accent-soft: var(--l-accent-soft); --on-accent: var(--l-on-accent);
+    --amber: var(--l-amber); --amber-soft: var(--l-amber-soft);
+    --good: var(--l-good); --good-soft: var(--l-good-soft);
+    --clay: var(--l-clay); --clay-soft: var(--l-clay-soft);
+    --data: var(--l-accent); --pay: var(--l-pay);
     --shadow: 0 1px 0 rgba(25,27,20,.05);
     --shadow-lg: 0 10px 40px rgba(25,27,20,.16);
   }
@@ -138,9 +258,9 @@
   }
   .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
   .btn:active { transform: translateY(0); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  @media (prefers-color-scheme: dark) { .btn.primary { color: #14160f; } }
-  :root[data-theme="dark"] .btn.primary { color: #14160f; }
+  /* One token instead of three rules: each palette names the colour that reads
+     on its own accent, so a pale accent gets dark text without a special case. */
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .btn.ghost { background: transparent; }
 
   .intake-note { font-size: 12.5px; color: var(--ink-3); max-width: 460px; line-height: 1.5;
@@ -175,6 +295,35 @@
   .rail-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   .rail-actions .btn { padding: 8px 12px; font-size: 13px; text-align: center; }
   .rail-note { font-size: 12px; line-height: 1.5; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+
+  /* Palette picker. Each swatch is a paint chip, not a coloured dot: three
+     bands showing the ground, the accent and the ink you'd actually get, in
+     the light or dark you're actually in. You pick the material, not the hue. */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip {
+    width: 30px; height: 34px; padding: 0; cursor: pointer; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 5px; background: none;
+    display: flex; flex-direction: column; transition: transform .12s ease, border-color .12s ease;
+  }
+  .chip i { display: block; flex: 1 1 auto; }
+  .chip i:nth-child(2) { flex: 0 0 9px; }
+  .chip i:nth-child(3) { flex: 0 0 5px; }
+  .chip:hover { transform: translateY(-1px); border-color: var(--ink-3); }
+  .chip[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) { .chip { transition: none; } .chip:hover { transform: none; } }
+
+  /* sign-in, in the rail */
+  .acct { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+  .acct:empty { display: none; }
+  .acct .who { font-size: 12px; color: var(--ink-2); line-height: 1.45; word-break: break-word; }
+  .acct .who b { color: var(--ink); font-weight: 600; }
+  .acct input { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; font-size: 13px; width: 100%; }
+  .acct input:focus { border-color: var(--accent); outline: none; }
+  .acct .msg { font-size: 12px; color: var(--ink-3); line-height: 1.45; }
+  .acct .msg.bad { color: var(--clay); }
+  .acct .link { font-size: 11.5px; word-break: break-all; background: var(--surface-2); border-radius: 6px; padding: 7px 9px; font-family: ui-monospace, monospace; }
+  .acct .small-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-3); text-decoration: underline; cursor: pointer; text-align: left; }
+  .acct .small-link:hover { color: var(--ink); }
 
   .main { padding: 28px 32px 64px; min-width: 0; }
   .panel { display: none; flex-direction: column; gap: 24px; }
@@ -296,13 +445,28 @@
   .pbar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   .dot.done { background: var(--good); } .dot.todo { background: var(--ink-3); } .dot.soon { background: var(--amber); }
 
-  .worklists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  /* One column, not two. Rows carry their own buttons now, and side by side
+     each list is narrow enough that a normal assignment title wraps to four
+     lines with the actions crushed against it. */
+  .worklists { display: grid; grid-template-columns: 1fr; gap: 22px; }
   .worklist-title { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
   .worklist-title .mono { color: var(--ink-2); }
   .item.soon { position: relative; }
   .item.soon .title::after { content: "due tomorrow"; margin-left: 9px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--amber); background: var(--amber-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
   .check { width: 16px; height: 16px; color: var(--good); flex: none; }
   .item .titlerow { display: flex; align-items: center; gap: 8px; }
+
+  /* the assignment you type in, and the row actions on one you already added */
+  .qz-fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 13px; }
+  .qz-fields .field { min-width: 150px; }
+  .qz-fields .field.grow { flex: 1 1 260px; }
+  .field > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .qz-actions { display: flex; gap: 6px; flex: none; }
+  .qz-actions button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-3); border-radius: 7px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .qz-actions button:hover { color: var(--ink); border-color: var(--ink-3); }
+  .qz-actions button.go:hover { color: var(--accent); border-color: var(--accent); }
+  .item.overdue .title::after { content: "overdue"; margin-left: 9px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--clay); background: var(--clay-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .qz-empty { color: var(--ink-3); font-size: 14px; padding: 4px 0; }
 
   /* test predictions */
   .prep-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -390,18 +554,18 @@
      because that is what this app does: it puts a number on something and
      tells you what the number means. A price is just one more measurement. */
   .pricing {
-    --pay-bg: #1b4230;
-    --pay-ink: #f0f4ea; --pay-ink-2: #a9c2b0;
+    --pay-bg: var(--pay);
+    --pay-ink: #f0f4ea; --pay-ink-2: rgba(240,244,234,.72);
     --pay-line: rgba(240,244,234,.15); --pay-flag: #d8ab54;
     position: relative; overflow: hidden;
     background: var(--pay-bg); color: var(--pay-ink);
     border-radius: 14px; padding: 24px 26px 20px; box-shadow: var(--shadow-lg);
   }
-  /* On the dark theme the page is already near-black, so the slab reads by
-     being greener and a touch lighter, with an edge to hold its shape. */
-  :root[data-theme="dark"] .pricing { --pay-bg: #19402d; border: 1px solid rgba(116,196,145,.22); }
+  /* On a dark theme the page is already near-black, so the slab needs an edge
+     to hold its shape. The colour itself comes from the palette's --pay. */
+  :root[data-theme="dark"] .pricing { border: 1px solid var(--accent-soft); }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .pricing { --pay-bg: #19402d; border: 1px solid rgba(116,196,145,.22); }
+    :root:not([data-theme="light"]) .pricing { border: 1px solid var(--accent-soft); }
   }
   /* The ruler edge from the panel headers, carried onto the slab. */
   .pricing::before {
@@ -505,8 +669,11 @@
         <path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
       </svg>
       <span class="big">Drop a document, or click to choose</span>
-      <span class="small">.docx, .txt or .md &middot; stays on your device</span>
-      <input type="file" id="fileInput" accept=".docx,.txt,.md,text/plain" multiple hidden>
+      <span class="small">.docx, .txt, .md &mdash; or your whole Drive/Takeout .zip</span>
+      <!-- .zip belongs in accept: handleFiles has always sent zips to the server,
+           which unpacks them, but leaving the extension out of this list meant
+           the file picker hid the one file a Drive export actually produces. -->
+      <input type="file" id="fileInput" accept=".docx,.txt,.md,.zip,text/plain,application/zip" multiple hidden>
     </div>
 
     <div class="or">or paste</div>
@@ -541,15 +708,23 @@
       <h1>Style Engine</h1>
     </div>
     <div class="nav" role="tablist">
+      <!-- Order is the argument: the Mirror measures your voice, and Compose is
+           what that measurement is *for*. Sitting fifth, under two study tools,
+           it read as an afterthought. -->
       <button role="tab" data-panel="mirror" aria-current="true">Style Mirror <span class="tally" id="tallyDocs">&mdash;</span></button>
-      <button role="tab" data-panel="queue">Assignments <span class="tally">5</span></button>
-      <button role="tab" data-panel="prep">Test Prep <span class="tally">2</span></button>
+      <button role="tab" data-panel="compose">Write in my voice <span class="tally">voice</span></button>
       <button role="tab" data-panel="feedback">Draft Feedback <span class="tally">1</span></button>
-      <button role="tab" data-panel="compose">Compose <span class="tally">voice</span></button>
+      <!-- The tally is filled by renderWork() from what you've actually added. -->
+      <button role="tab" data-panel="queue">Assignments <span class="tally"></span></button>
+      <button role="tab" data-panel="prep">Test Prep <span class="tally"></span></button>
     </div>
     <div class="rail-actions">
       <button class="btn" id="restart">&larr; Analyze another</button>
       <button class="btn ghost" id="themeToggle">Toggle theme</button>
+      <div class="chips" id="chips" role="radiogroup" aria-label="Colour palette"></div>
+      <!-- Filled by renderAccount(): a sign-in form, or who you're signed in
+           as. Empty and invisible on a server with no accounts. -->
+      <div id="acct" class="acct"></div>
     </div>
     <p class="rail-note">Reads your own work and reports what it finds. Generates nothing on your behalf and submits nothing anywhere.</p>
   </nav>
@@ -570,101 +745,47 @@
       <p class="footnote" id="mirrorFootnote"></p>
     </section>
 
-    <!-- WORK: done vs to-do (sample) -->
+    <!-- WORK: your own checklist, kept in this browser -->
     <section class="panel" data-panel="queue">
       <div class="head"><h2>Your Work</h2><p>Every class in one place &mdash; what you've finished, and what's still on your plate</p>
-        <span class="provenance"><b>Sample</b> &mdash; illustrating the interface</span></div>
+        <span class="provenance"><b>Yours</b> &mdash; saved in this browser, never uploaded</span></div>
 
       <div class="card">
-        <div class="progress-head">
-          <div><h3>This week</h3><p class="sub" style="margin-bottom:0">4 of 7 assignments turned in</p></div>
-          <div class="progress-count"><span class="big">57<span class="unit">%</span></span></div>
-        </div>
-        <div class="pbar"><div class="pfill" style="width:57%"></div></div>
-        <div class="pbar-legend">
-          <span><i class="dot done"></i>4 done</span>
-          <span><i class="dot todo"></i>3 to do</span>
-          <span><i class="dot soon"></i>1 due tomorrow</span>
-        </div>
+        <form id="qzForm" class="qz-form" autocomplete="off">
+          <div class="qz-fields">
+            <label class="field"><span>Class</span><input id="qzCourse" placeholder="World History" required maxlength="40"></label>
+            <label class="field grow"><span>Assignment</span><input id="qzTitle" placeholder="Unit 3 — Industrial Revolution essay" required maxlength="120"></label>
+            <label class="field"><span>Due</span><input id="qzDue" type="date"></label>
+          </div>
+          <div class="btn-row" style="justify-content:flex-start;">
+            <button class="btn primary" type="submit">Add it</button>
+          </div>
+        </form>
       </div>
 
-      <div class="worklists">
-        <div>
-          <h4 class="worklist-title">To do <span class="mono">3</span></h4>
-          <div class="card"><div class="queue">
-            <div class="item soon"><div><div class="course">Health &amp; Wellness</div><div class="title">Media Literacy &mdash; reflection</div></div><span class="status attention">Draft feedback ready</span><span class="due">Wed 30 Jul</span></div>
-            <div class="item"><div><div class="course">World History</div><div class="title">Unit 3 &mdash; Industrial Revolution essay</div></div><span class="status ready">Outline &amp; materials ready</span><span class="due">Wed 5 Aug</span></div>
-            <div class="item"><div><div class="course">English</div><div class="title">Summer Reading &mdash; response paper</div></div><span class="status pending">Not started</span><span class="due">Fri 8 Aug</span></div>
-          </div></div>
-        </div>
-        <div>
-          <h4 class="worklist-title">Done <span class="mono">4</span></h4>
-          <div class="card"><div class="queue">
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Geometry</div><div class="title">Final Review &mdash; Circles</div></div></div><span class="due">turned in 28 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Biology</div><div class="title">Unit 6 &mdash; DNA worksheet</div></div></div><span class="due">turned in 25 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">World History</div><div class="title">Trade Routes handout</div></div></div><span class="due">turned in 24 Jul</span></div>
-            <div class="item"><div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">Health &amp; Wellness</div><div class="title">Nutrition journal</div></div></div><span class="due">turned in 23 Jul</span></div>
-          </div></div>
-        </div>
-      </div>
+      <div id="qzProgress"></div>
+      <div class="worklists" id="qzLists"></div>
 
-      <p class="footnote">This is a checklist of your own assignments, pulled from your classes &mdash; what you've finished and what's left. It doesn't complete or submit anything for you; it just keeps your workload in one view. Each item links to study help: an outline, materials, a worked example on a comparable prompt, or feedback on a draft you wrote.</p>
+      <p class="footnote">Your own checklist &mdash; you type what's on your plate and it keeps count. It doesn't complete or submit anything for you, and it doesn't connect to your school account: districts block that for everyone, so nothing here needs one. Items live in this browser only, which is also why clearing site data clears them.</p>
     </section>
 
-    <!-- PREP (sample) -->
+    <!-- PREP (live) -->
     <section class="panel" data-panel="prep">
       <div class="head"><h2>Test Prep</h2><p>For your next test &mdash; what's most likely to be on it, and why</p>
-        <span class="provenance"><b>Sample</b> &mdash; predictions drawn from a unit's posted materials</span></div>
+        <span class="provenance"><b>Try it</b> &mdash; paste the notes or study guide you were given</span></div>
 
-      <div class="card">
-        <div class="prep-top">
-          <div><h3>Biology &mdash; Unit 6 Test</h3><p class="sub" style="margin-bottom:0">Fri 31 Jul &middot; read from 4 posted documents &middot; multiple choice + diagrams</p></div>
-          <span class="status ready">Predicted</span>
+      <div class="card" id="tpIntake">
+        <label class="field"><span>What's the test?</span>
+          <input id="tpAbout" placeholder="Biology — Unit 6, Friday" maxlength="80"></label>
+        <textarea class="paste" id="tpBox" placeholder="Paste your notes, the study guide, the review sheet — whatever your teacher posted…" style="min-height:150px; margin-top:11px;"></textarea>
+        <div class="btn-row" style="justify-content:flex-start; margin-top:11px;">
+          <button class="btn primary" id="tpRun">Rank what to study</button>
+          <button class="btn" id="tpExample">Use the example</button>
         </div>
-        <h4 class="pred-h">Most likely to be tested</h4>
-        <div class="preds">
-          <div class="pred"><span class="like high">High</span><div class="pred-body">
-            <div class="pred-topic">Base pairing &amp; hydrogen bonds &mdash; A&ndash;T (2) vs C&ndash;G (3)</div>
-            <div class="pred-why"><b>In all 4 review documents</b> and bolded on the study guide. Last unit's quiz asked this as a diagram-labelling question.</div></div></div>
-          <div class="pred"><span class="like high">High</span><div class="pred-body">
-            <div class="pred-topic">Order of replication enzymes (helicase &rarr; primase &rarr; polymerase &rarr; ligase)</div>
-            <div class="pred-why"><b>The study guide lists this as a "know the steps" item.</b> Sequencing questions are the teacher's most-used format &mdash; it appeared on the Unit 5 test.</div></div></div>
-          <div class="pred"><span class="like med">Med</span><div class="pred-body">
-            <div class="pred-topic">Leading vs lagging strand &amp; Okazaki fragments</div>
-            <div class="pred-why">Covered in 2 of 4 documents and one slide is titled "why the lagging strand is different" &mdash; often a short-answer prompt.</div></div></div>
-          <div class="pred"><span class="like med">Med</span><div class="pred-body">
-            <div class="pred-topic">Semi-conservative replication (Meselson&ndash;Stahl idea)</div>
-            <div class="pred-why">Defined once and starred in the notes. Vocabulary-definition questions on this are common but low point-value.</div></div></div>
-          <div class="pred"><span class="like low">Lower</span><div class="pred-body">
-            <div class="pred-topic">Nucleotide vs nucleoside distinction</div>
-            <div class="pred-why">Mentioned only in passing in one document &mdash; possible trick question, but not emphasised.</div></div></div>
-        </div>
-        <p class="readout">These are guesses from what your teacher posted, ranked by how often each topic shows up and how it was emphasised &mdash; not a leaked answer key. Study the Highs first.</p>
+        <p class="readout">It reads what you were given and ranks it by how hard the material leans on each thing &mdash; then condenses it and quizzes you. Guesses from the material, not a leaked answer key.</p>
       </div>
 
-      <div class="card">
-        <div class="prep-top">
-          <div><h3>Study summary</h3><p class="sub" style="margin-bottom:0">the same material, condensed for review</p></div>
-        </div>
-        <div class="summary">
-          <section><h4>Structure</h4><ul>
-            <li>DNA is a double helix &mdash; two antiparallel strands, 5&prime;&rarr;3&prime; and 3&prime;&rarr;5&prime;</li>
-            <li>Backbone alternates <b>deoxyribose</b> and <b>phosphate</b>; bases point inward</li>
-            <li>Base pairing: <code>A&ndash;T</code> (two H-bonds), <code>C&ndash;G</code> (three)</li>
-            <li>Three bonds beat two &mdash; why C&ndash;G rich regions need more heat to separate</li>
-          </ul></section>
-          <section><h4>Replication, in order</h4><ul>
-            <li><b>Helicase</b> unzips the helix at the origin</li>
-            <li><b>Primase</b> lays an RNA primer &mdash; polymerase can't start from nothing</li>
-            <li><b>Polymerase III</b> extends 5&prime;&rarr;3&prime; only &mdash; one strand continuous, one not</li>
-            <li><b>Ligase</b> seals the Okazaki fragments</li>
-          </ul></section>
-        </div>
-      </div>
-      <div class="card"><h3>Recall practice</h3><p class="sub">Re-reading a summary feels productive and isn't. Answer first, then check.</p>
-        <details class="q"><summary>Why can the lagging strand only be built in fragments?</summary><div class="answer">Polymerase only adds nucleotides 5&prime;&rarr;3&prime;. The strands are antiparallel, so the lagging template runs the wrong way &mdash; synthesis restarts as the fork opens, making Okazaki fragments.</div></details>
-        <details class="q"><summary>A sample needs unusually high heat to denature. What does that tell you?</summary><div class="answer">It's C&ndash;G rich &mdash; three hydrogen bonds per pair against A&ndash;T's two, so more energy to separate.</div></details>
-      </div>
+      <div id="tpResult"></div>
     </section>
 
     <!-- FEEDBACK (live) -->
@@ -850,6 +971,61 @@ function findErrors(text){
   return { doubled_keystrokes:[...new Set(doubled)], case_stutters:[...caseStutters], lowercase_starts:lower };
 }
 
+// Sentence-level markers that mean the assignment is talking, not the student.
+// isPrompt() judges whole lines and still lets instruction through mid-line,
+// which is harmless in an average and not harmless in an exemplar: a quoted
+// teacher sentence handed to Compose as "this is how you sound" teaches the
+// worksheet's voice. Mirrors profile_builder.looks_authored — the Python engine
+// and the browser must not disagree about whose sentence this is.
+const INSTRUCTIONAL = /\b(should be|must be|make sure|be sure to|worksheet|your (answer|paper|group|teacher)|hand (drawn|in)|turn (it )?in|below|following|as you (watch|read)|example:)\b/i;
+const IMPERATIVE_ANYWHERE = /(^|[,;:]\s*)(empty|complete|return|write|list|draw|label|circle|fill|record|watch|read|answer|describe|explain|identify|calculate|compare|define|choose|select)\b/i;
+
+function looksAuthored(s){
+  if (isPrompt(s) || INSTRUCTIONAL.test(s) || IMPERATIVE_ANYWHERE.test(s)) return false;
+  if (/[–—-]\s+[A-Z]/.test(s) || s.includes(":")) return false;   // notes and definitions
+  return true;
+}
+
+// Eight of the writer's own sentences. Numbers describe a voice; sentences carry
+// it — this is the strongest single input Compose gets, and a profile measured
+// in the browser used to travel without any, so an in-page draft was written
+// from four statistics while the CLI got the real thing.
+function pickSamples(docs, limit=8){
+  const openersSeen = new Set(), picked = [];
+  for (const doc of docs){
+    let best = null;
+    for (const raw of sentencesOf(doc)){
+      const s = raw.trim(), n = wordsOf(s).length;
+      if (n < 7 || n > 22 || !/[.!?]$/.test(s)) continue;   // mid-length and complete
+      if (!looksAuthored(s)) continue;
+      const opener = s.split(/\s+/)[0].toLowerCase().replace(/[,.;:]$/, "");
+      if (openersSeen.has(opener)) continue;                // don't teach a tic that isn't there
+      // Closest to the middle of the band reads as the most typical sentence.
+      if (best === null || Math.abs(n - 14) < Math.abs(wordsOf(best).length - 14)) best = s;
+    }
+    if (best){
+      picked.push(best);
+      openersSeen.add(best.split(/\s+/)[0].toLowerCase().replace(/[,.;:]$/, ""));
+      if (picked.length >= limit) break;
+    }
+  }
+  // One document, many sentences — the per-document loop yields one. Top it up
+  // from the same pool so a single pasted piece isn't represented by one line.
+  if (picked.length < limit){
+    for (const doc of docs){
+      for (const raw of sentencesOf(doc)){
+        const s = raw.trim(), n = wordsOf(s).length;
+        if (n < 7 || n > 22 || !/[.!?]$/.test(s) || !looksAuthored(s)) continue;
+        const opener = s.split(/\s+/)[0].toLowerCase().replace(/[,.;:]$/, "");
+        if (openersSeen.has(opener) || picked.includes(s)) continue;
+        picked.push(s); openersSeen.add(opener);
+        if (picked.length >= limit) return picked;
+      }
+    }
+  }
+  return picked;
+}
+
 const BINS = [[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,1e6]];
 function buildProfile(rawText, {stripPrompts=true, docs=null}={}){
   const corpus = docs || [rawText];
@@ -890,6 +1066,8 @@ function buildProfile(rawText, {stripPrompts=true, docs=null}={}){
 
   return {
     source:"live", documents: corpus.length, words: toks.length, sentences: lengths.length,
+    mean_word_length: Math.round(mean(toks.map(t=>t.length))*100)/100,
+    samples: pickSamples(perDoc.filter(Boolean)),
     mean_sentence: Math.round(mean(lengths)*10)/10, median_sentence: median(lengths),
     stdev_sentence: Math.round(stdev(lengths)*10)/10,
     shortest: Math.min(...lengths), longest: Math.max(...lengths),
@@ -964,6 +1142,36 @@ const WEAK = ["really","very","kind of","super","a lot of","a lot","good","bad",
 // weaknesses the panel is meant to catch: hedges ("kind of", "actually"),
 // intensifiers standing in for evidence ("really", "super"), a vague noun
 // ("things"), and a claim in the last sentence with nothing supporting it.
+// A real study guide's shape: headings, a bolded "know this", a couple of
+// things mentioned once in passing. Ranking is only interesting when the
+// material actually emphasises some things more than others.
+const SAMPLE_PREP = {
+  about: "Biology — Unit 6, Friday",
+  material: `Unit 6 Study Guide — DNA Structure and Replication
+
+STRUCTURE
+DNA is a double helix: two antiparallel strands, one running 5'→3' and the other 3'→5'.
+The backbone alternates deoxyribose sugar and phosphate. The bases point inward.
+KNOW THIS: base pairing. A pairs with T (two hydrogen bonds). C pairs with G (three hydrogen bonds).
+Because C–G pairs have three bonds and A–T only two, C–G rich regions need more heat to separate.
+A nucleotide is a base plus a sugar plus a phosphate. (A nucleoside has no phosphate.)
+
+REPLICATION — know the steps in order
+1. Helicase unzips the double helix at the origin of replication.
+2. Primase lays down a short RNA primer, because polymerase cannot start from nothing.
+3. DNA polymerase III extends the new strand, and it only works 5'→3'.
+4. Ligase seals the gaps.
+Because polymerase only builds 5'→3' and the strands are antiparallel, one new strand
+(the leading strand) is made continuously and the other (the lagging strand) is made in
+short pieces called Okazaki fragments.
+
+Replication is called semi-conservative: each new molecule keeps one original strand.
+This was shown by the Meselson–Stahl experiment.
+
+Review questions from class: label the diagram of the replication fork; put the four
+enzymes in order; explain why the lagging strand is different.`,
+};
+
 const SAMPLE_DRAFT = "The narrator starts out as kind of a loner, but then he actually makes some really good friends, which shows he can connect with people even when it's hard. When things got difficult, he mostly just tried to ignore them. Writing letters was super important to him. We also learn there is a lot he never told anyone, and that explains why he acts the way he does.";
 
 function analyzeDraft(text){
@@ -1000,11 +1208,15 @@ function analyzeDraft(text){
   return {draftHTML, m:Math.round(m*10)/10, sents:lens.length, rubric, fixes};
 }
 
-function renderFeedback(text){
+function renderFeedback(text, note){
   const a = analyzeDraft(text);
   const res = $("#fbResult");
   if(!a){ res.innerHTML = `<div class="card"><p class="readout">Paste at least a couple of sentences you wrote, so there's something to measure.</p></div>`; return; }
-  res.innerHTML = `
+  // The in-browser scorer is the weaker of the two. When it's standing in for
+  // the model-graded pass, say so — silently serving the lesser version as if
+  // it were the same thing is how a demo starts lying about what it is.
+  const standin = note ? `<div class="card"><p class="readout">${esc(note)}</p></div>` : "";
+  res.innerHTML = standin + `
     <div class="card"><h3>Your draft</h3><p class="sub">${a.sents} sentences &middot; ${a.m}-word average &middot; amber underline = a sentence running long for this piece</p>
       <p class="draft">${a.draftHTML}</p></div>
     <div class="card"><h3>How it scores</h3><p class="sub">against what an A/B essay does &mdash; the rubric, not a fixed answer key</p>
@@ -1022,10 +1234,13 @@ async function checkDraft(text){
     $("#fbResult").innerHTML = `<div class="card"><p class="readout">Paste a bit more &mdash; at least a couple of sentences you wrote.</p></div>`;
     return;
   }
-  $("#fbResult").innerHTML = `<div class="card"><p class="readout">Reading your draft&hellip;</p></div>`;
+  $("#fbResult").innerHTML = `<div class="card"><p class="readout">Reading your draft&hellip; <span class="sub">a full rubric pass takes up to a minute</span></p></div>`;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    // Measured, not guessed: a six-dimension rubric on a real draft runs 40s+.
+    // The old 20s ceiling aborted every one of them and quietly served the
+    // in-browser scorer instead, so the graded path never reached the page.
+    const timer = setTimeout(() => ctrl.abort(), 120000);
     const res = await fetch("/feedback", {
       method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ text }), signal: ctrl.signal,
@@ -1034,12 +1249,18 @@ async function checkDraft(text){
     // 402 is the server saying this one is paid — show the wall rather than
     // silently serving the weaker in-browser version as if it were the same.
     if (res.status === 402) return renderUpgrade($("#fbResult"), "Draft Feedback", await upgradeDetail(res));
+    // No key on the server: grade it here rather than showing a wall, and name
+    // which of the two you're reading.
+    if (res.status === 503) return renderFeedback(text,
+      "Scored in your browser. This server has no Claude API key set, so the model-graded rubric is off — put one in backend/.env as ANTHROPIC_API_KEY and restart to get it.");
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!data.rubric) throw new Error("shape");
     renderFeedbackLLM(data, text);
   } catch (e) {
-    renderFeedback(text);
+    renderFeedback(text, e && e.name === "AbortError"
+      ? "Scored in your browser — the graded pass didn't come back in time. Try again, or check the server is still running."
+      : null);
   }
   window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
 }
@@ -1056,6 +1277,381 @@ function renderFeedbackLLM(data, text){
     <div class="fixes">${(data.fixes || []).map((f, i) => `<div class="fix"><span class="n">${i + 1}</span><div class="body"><b>${esc(f.title)}</b> ${esc(f.detail)}</div></div>`).join("")}</div>
     <p class="readout">${esc(data.summary || "")}</p></div>`;
   $("#fbResult").innerHTML = draftCard + rubric + fixes;
+}
+
+/* ================= look =================
+   Five palettes, each a surface someone actually writes on or measures with.
+   The preview chips are drawn from this table rather than from the stylesheet,
+   so the swatch you click is the colour you get. */
+const PALETTES = [
+  { id:"sage",      name:"Sage — drafting table",  light:["#e7e8e0","#2b6141","#191b14"], dark:["#14160f","#74c491","#ecefe0"] },
+  { id:"newsprint", name:"Newsprint — grey stock", light:["#e6e5e1","#22222a","#17171a"], dark:["#131316","#e8e6df","#eceae4"] },
+  { id:"blueprint", name:"Blueprint — cyanotype",  light:["#eaeef4","#1b4f8f","#10192b"], dark:["#0b1f38","#7fb2f0","#e8f0fb"] },
+  { id:"ink",       name:"Ink — fountain pen",     light:["#ecebf0","#55408c","#1a1725"], dark:["#131120","#a48ce8","#ece9f5"] },
+  { id:"slate",     name:"Slate — instrument",     light:["#e4e6e7","#35586b","#14181a"], dark:["#101315","#8fb4c9","#e9edef"] },
+];
+const PALETTE_STORE = "style-engine-palette";
+const THEME_STORE = "style-engine-theme";
+
+const savedPalette = () => { try { return localStorage.getItem(PALETTE_STORE) || "sage"; } catch(e){ return "sage"; } };
+
+// What the page is showing right now, which is not always what was chosen: with
+// no explicit theme the OS decides, and the chips have to preview the mode the
+// reader is actually in or they're previewing someone else's screen.
+function darkNow(){
+  const set = document.documentElement.getAttribute("data-theme");
+  if (set) return set === "dark";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function renderChips(){
+  const host = $("#chips");
+  if (!host) return;
+  const current = savedPalette(), dark = darkNow();
+  host.innerHTML = PALETTES.map(p => {
+    const [ground, accent, ink] = dark ? p.dark : p.light;
+    return `<button class="chip" role="radio" data-palette="${p.id}" title="${esc(p.name)}"
+      aria-label="${esc(p.name)}" aria-checked="${p.id === current}">
+      <i style="background:${ground}"></i><i style="background:${accent}"></i><i style="background:${ink}"></i>
+    </button>`;
+  }).join("");
+  host.querySelectorAll(".chip").forEach(btn => btn.addEventListener("click", () => {
+    const id = btn.dataset.palette;
+    document.documentElement.setAttribute("data-palette", id);
+    try { localStorage.setItem(PALETTE_STORE, id); } catch(e){}
+    renderChips();
+  }));
+}
+
+/* ================= accounts =================
+   Signing in is optional and always has been optional. Without it the app files
+   your work under a random id this browser keeps, which works until you clear
+   site data or pick up your phone. An account is an email address and nothing
+   else — there's no password to store, lose, or leak; you get a link, you click
+   it, you're in. */
+const SESSION_STORE = "style-engine-session";
+const ACCOUNT = { signedIn: false, email: null };
+
+const sessionKey = () => { try { return localStorage.getItem(SESSION_STORE) || ""; } catch(e){ return ""; } };
+const setSessionKey = s => { try { s ? localStorage.setItem(SESSION_STORE, s) : localStorage.removeItem(SESSION_STORE); } catch(e){} };
+
+async function refreshAccount(){
+  try {
+    const r = await fetch("/account", { headers: billedHeaders() });
+    if (!r.ok) throw new Error(String(r.status));
+    const data = await r.json();
+    ACCOUNT.signedIn = !!data.signed_in;
+    ACCOUNT.email = data.account ? data.account.email : null;
+    // A session the server no longer honours is worse than no session: every
+    // later request would carry a token that quietly identifies nobody.
+    if (!ACCOUNT.signedIn && sessionKey()) setSessionKey("");
+  } catch(e){ ACCOUNT.signedIn = false; ACCOUNT.email = null; }
+  renderAccount();
+}
+
+// Arriving from the sign-in email. The token is spent immediately and stripped
+// from the address bar — a one-time token sitting in history and in every
+// Referer header afterwards is a link that gets shared by accident.
+async function claimSignin(){
+  const params = new URLSearchParams(location.search);
+  const token = params.get("signin");
+  if (!token) return;
+  history.replaceState({}, "", location.pathname);
+  try {
+    const r = await fetch("/account/verify", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ token }),
+    });
+    const data = await r.json();
+    if (!r.ok) return renderAccount(String(data.detail || "That link didn't work."), true);
+    setSessionKey(data.session);
+    await refreshAccount();
+    await pullWork();          // whatever the account holds is now the list
+    renderAccount(data.claimed_profiles
+      ? `Signed in. ${data.claimed_profiles} profile${data.claimed_profiles === 1 ? "" : "s"} from this browser moved to your account.`
+      : "Signed in.");
+  } catch(e){ renderAccount("Couldn't reach the server to finish signing in.", true); }
+}
+
+function renderAccount(message, bad){
+  const host = $("#acct");
+  if (!host) return;
+  const note = message ? `<p class="msg${bad ? " bad" : ""}">${esc(message)}</p>` : "";
+  if (ACCOUNT.signedIn){
+    host.innerHTML = `<p class="who">Signed in as <b>${esc(ACCOUNT.email || "")}</b><br>Your profiles and checklist follow this account.</p>
+      ${note}<button class="small-link" id="acctOut">Sign out</button>`;
+    $("#acctOut").addEventListener("click", async () => {
+      await fetch("/account/signout", { method: "POST", headers: billedHeaders() }).catch(()=>{});
+      setSessionKey(""); ACCOUNT.signedIn = false; ACCOUNT.email = null;
+      await pullWork();        // back to whatever this browser had
+      renderAccount("Signed out.");
+    });
+    return;
+  }
+  host.innerHTML = `
+    <p class="who">Keep your work</p>
+    <p class="msg">Right now it's saved in this browser only. Add an email and it follows you to any device &mdash; no password.</p>
+    <input id="acctEmail" type="email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+    <button class="small-link" id="acctIn">Email me a sign-in link</button>${note}`;
+  $("#acctIn").addEventListener("click", sendSigninLink);
+  $("#acctEmail").addEventListener("keydown", e => { if (e.key === "Enter") sendSigninLink(); });
+}
+
+async function sendSigninLink(){
+  const email = $("#acctEmail").value.trim();
+  if (!email) return renderAccount("Type your email address first.", true);
+  try {
+    const r = await fetch("/account/signin", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ email, origin: location.origin }),
+    });
+    const data = await r.json();
+    if (!r.ok) return renderAccount(String(data.detail || "That didn't work."), true);
+    if (data.link){
+      // Local install with no verified sending domain: show the link rather
+      // than pretend an email is on its way to an inbox it can't reach.
+      $("#acct").insertAdjacentHTML("beforeend",
+        `<p class="msg">No mail configured on this server, so here's the link:</p>
+         <a class="link" href="${esc(data.link)}">${esc(data.link)}</a>`);
+      return;
+    }
+    renderAccount(data.sent
+      ? `Check ${email} — the link works once and expires in 20 minutes.`
+      : "This server can't send email yet. The link was printed to its console.");
+  } catch(e){ renderAccount("Couldn't reach the server.", true); }
+}
+
+/* ================= your work =================
+   A checklist you type in, kept in this browser. It is deliberately not wired
+   to a school account: Workspace for Education blocks third-party API access at
+   the district level for every student, so an "import my assignments" button
+   would be a button that doesn't work. Typing five rows takes a minute and
+   works on day one, in any district. */
+const WORK_STORE = "style-engine-assignments";
+
+function loadWork(){
+  try { const rows = JSON.parse(localStorage.getItem(WORK_STORE) || "[]"); return Array.isArray(rows) ? rows : []; }
+  catch(e){ return []; }   // storage blocked or a corrupt value: start empty rather than break the panel
+}
+function saveWork(rows){
+  try { localStorage.setItem(WORK_STORE, JSON.stringify(rows)); } catch(e){}
+  pushWork(rows);
+}
+
+// localStorage stays the source of truth for the panel and the server is a
+// mirror of it, not the other way round. That keeps the list instant, keeps it
+// working with no account and no server, and means a failed sync costs a sync
+// rather than the list.
+async function pushWork(rows){
+  if (!ACCOUNT.signedIn) return;
+  try {
+    await fetch("/assignments", {
+      method: "PUT", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ rows }),
+    });
+  } catch(e){}
+}
+
+async function pullWork(){
+  if (!ACCOUNT.signedIn){ renderWork(); return; }
+  try {
+    const r = await fetch("/assignments", { headers: billedHeaders() });
+    if (!r.ok) throw new Error(String(r.status));
+    const rows = (await r.json()).rows || [];
+    const local = loadWork();
+    // First sign-in on a browser that already has a list: the account is empty,
+    // so the list goes up rather than being replaced by nothing.
+    if (!rows.length && local.length) return saveWork(local), renderWork();
+    try { localStorage.setItem(WORK_STORE, JSON.stringify(rows)); } catch(e){}
+  } catch(e){}
+  renderWork();
+}
+
+const startOfToday = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+
+// Dates are stored as the plain YYYY-MM-DD the date input gives us. Parsing that
+// with new Date() reads it as UTC and shows yesterday for anyone west of London,
+// so it's split by hand into a local date.
+function localDate(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function daysOut(iso){
+  const d = localDate(iso);
+  return d === null ? null : Math.round((d - startOfToday()) / 86400000);
+}
+function dueLabel(iso){
+  const d = localDate(iso);
+  if (!d) return "";
+  const n = daysOut(iso);
+  if (n === 0) return "due today";
+  if (n === 1) return "due tomorrow";
+  const when = d.toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short" });
+  return n < 0 ? `was due ${when}` : `due ${when}`;
+}
+
+function renderWork(){
+  const rows = loadWork();
+  const done = rows.filter(r => r.done);
+  const todo = rows.filter(r => !r.done)
+    // Undated items sink below dated ones instead of sorting as the epoch.
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  const pct = rows.length ? Math.round(done.length / rows.length * 100) : 0;
+  const soon = todo.filter(r => { const n = daysOut(r.due); return n !== null && n >= 0 && n <= 1; }).length;
+  const late = todo.filter(r => { const n = daysOut(r.due); return n !== null && n < 0; }).length;
+
+  const tally = document.querySelector('.nav button[data-panel="queue"] .tally');
+  if (tally) tally.textContent = todo.length ? String(todo.length) : "";
+
+  $("#qzProgress").innerHTML = !rows.length ? "" : `
+    <div class="card">
+      <div class="progress-head">
+        <div><h3>Where you are</h3><p class="sub" style="margin-bottom:0">${done.length} of ${rows.length} turned in</p></div>
+        <div class="progress-count"><span class="big">${pct}<span class="unit">%</span></span></div>
+      </div>
+      <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
+      <div class="pbar-legend">
+        <span><i class="dot done"></i>${done.length} done</span>
+        <span><i class="dot todo"></i>${todo.length} to do</span>
+        ${late ? `<span><i class="dot soon"></i>${late} overdue</span>` : soon ? `<span><i class="dot soon"></i>${soon} due within a day</span>` : ""}
+      </div>
+    </div>`;
+
+  const row = r => {
+    const n = daysOut(r.due);
+    const cls = r.done ? "" : n !== null && n < 0 ? " overdue" : n !== null && n <= 1 ? " soon" : "";
+    const head = r.done
+      ? `<div class="titlerow"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><div class="course">${esc(r.course)}</div><div class="title">${esc(r.title)}</div></div></div>`
+      : `<div><div class="course">${esc(r.course)}</div><div class="title">${esc(r.title)}</div></div>`;
+    return `<div class="item${cls}">${head}
+      <span class="due">${esc(r.done ? "turned in" : dueLabel(r.due))}</span>
+      <span class="qz-actions">
+        ${r.done ? "" : `<button class="go" data-act="feedback" data-id="${r.id}" title="Open Draft Feedback for this">Check my draft</button>`}
+        <button data-act="toggle" data-id="${r.id}">${r.done ? "Reopen" : "Done"}</button>
+        <button data-act="remove" data-id="${r.id}" aria-label="Remove ${esc(r.title)}">&times;</button>
+      </span></div>`;
+  };
+
+  $("#qzLists").innerHTML = `
+    <div>
+      <h4 class="worklist-title">To do <span class="mono">${todo.length}</span></h4>
+      <div class="card"><div class="queue">${todo.length ? todo.map(row).join("")
+        : `<p class="qz-empty">Nothing on the list. Add what's due and it'll keep count.</p>`}</div></div>
+    </div>
+    <div>
+      <h4 class="worklist-title">Done <span class="mono">${done.length}</span></h4>
+      <div class="card"><div class="queue">${done.length ? done.map(row).join("")
+        : `<p class="qz-empty">Whatever you finish moves here.</p>`}</div></div>
+    </div>`;
+}
+
+function wireWork(){
+  const form = $("#qzForm");
+  if (!form) return;                 // share build ships without this panel
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const course = $("#qzCourse").value.trim(), title = $("#qzTitle").value.trim();
+    if (!course || !title) return;
+    const rows = loadWork();
+    rows.push({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+                course, title, due: $("#qzDue").value || "", done: false });
+    saveWork(rows);
+    // The class usually stays the same across a run of adds; the assignment
+    // never does. Clearing only the title is the difference between typing one
+    // field per assignment and three.
+    $("#qzTitle").value = ""; $("#qzDue").value = "";
+    $("#qzTitle").focus();
+    renderWork();
+  });
+
+  // Delegated, because every row is redrawn on each change.
+  $("#qzLists").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const rows = loadWork(), found = rows.find(r => r.id === btn.dataset.id);
+    if (!found) return;
+    if (btn.dataset.act === "toggle"){ found.done = !found.done; saveWork(rows); renderWork(); }
+    else if (btn.dataset.act === "remove"){ saveWork(rows.filter(r => r.id !== found.id)); renderWork(); }
+    else if (btn.dataset.act === "feedback"){
+      document.querySelector('.nav button[data-panel="feedback"]')?.click();
+      $("#fbBox")?.focus();
+    }
+  });
+  renderWork();   // draws from localStorage at once; pullWork refreshes it if signed in
+}
+
+/* ================= test prep =================
+   Ranks what a test is likely to cover from the material the student was
+   given, condenses it, and quizzes them on it. Study help on their own
+   materials — it never answers an assignment. */
+async function runTestPrep(){
+  const material = $("#tpBox").value.trim();
+  if (material.split(/\s+/).filter(Boolean).length < 40){
+    $("#tpResult").innerHTML = `<div class="card"><p class="readout">Paste more of the material &mdash; a few lines isn't enough to rank anything against.</p></div>`;
+    return;
+  }
+  $("#tpResult").innerHTML = `<div class="card"><p class="readout">Reading what you were given&hellip; <span class="sub">this takes up to a minute</span></p></div>`;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 120000);
+    const res = await fetch("/testprep", {
+      method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ material, about: $("#tpAbout").value.trim() || null }), signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (res.status === 402) return renderUpgrade($("#tpResult"), "Test Prep", await upgradeDetail(res));
+    if (res.status === 503) return renderServerSetup($("#tpResult"), "Test Prep");
+    if (!res.ok) throw new Error(String(res.status));
+    renderTestPrep(await res.json());
+  } catch (e) {
+    // Unlike the Mirror and Draft Feedback, there is no in-browser version of
+    // this to fall back to — reading a study guide is the model's job. Say that
+    // instead of pretending something went wrong at random.
+    $("#tpResult").innerHTML = `<div class="card"><h3>Couldn't rank that</h3>
+      <p class="sub">${e && e.name === "AbortError" ? "the server didn't answer in time" : "no engine reachable"}</p>
+      <p class="readout">Test Prep reads your material with the model, so it needs the local server running
+        (<span class="mono">uvicorn app:app --port 8000</span>) with a Claude key set. The Style Mirror and
+        the in-browser draft scoring keep working without one.</p></div>`;
+  }
+  window.scrollTo({top:0, behavior: REDUCED?"auto":"smooth"});
+}
+
+function renderTestPrep(data){
+  const LIKE = { high: ["high", "High"], medium: ["med", "Med"], low: ["low", "Lower"] };
+  const topics = (data.topics || []).map(t => {
+    const [cls, label] = LIKE[t.likelihood] || LIKE.medium;
+    return `<div class="pred"><span class="like ${cls}">${label}</span><div class="pred-body">
+      <div class="pred-topic">${esc(t.topic)}</div>
+      <div class="pred-why">${esc(t.why)}</div></div></div>`;
+  }).join("");
+
+  const summary = (data.summary || []).map(s =>
+    `<section><h4>${esc(s.heading)}</h4><ul>${(s.points || []).map(p => `<li>${esc(p)}</li>`).join("")}</ul></section>`
+  ).join("");
+
+  const questions = (data.questions || []).map(q =>
+    `<details class="q"><summary>${esc(q.q)}</summary><div class="answer">${esc(q.a)}</div></details>`
+  ).join("");
+
+  $("#tpResult").innerHTML = `
+    ${topics ? `<div class="card">
+      <div class="prep-top">
+        <div><h3>${esc(data.subject || "Your next test")}</h3>
+          <p class="sub" style="margin-bottom:0">ranked from the material you pasted</p></div>
+        <span class="status ready">Predicted</span>
+      </div>
+      <h4 class="pred-h">Most likely to be tested</h4>
+      <div class="preds">${topics}</div>
+      <p class="readout">Ranked by how hard your own material leans on each thing &mdash; how often it appears and how it's emphasised. Guesses from what you were given, not a leaked answer key. Study the Highs first.</p>
+    </div>` : ""}
+    ${summary ? `<div class="card">
+      <div class="prep-top"><div><h3>Study summary</h3>
+        <p class="sub" style="margin-bottom:0">the same material, condensed for review</p></div></div>
+      <div class="summary">${summary}</div>
+    </div>` : ""}
+    ${questions ? `<div class="card"><h3>Recall practice</h3>
+      <p class="sub">Re-reading a summary feels productive and isn't. Answer first, then check.</p>
+      ${questions}</div>` : ""}`;
 }
 
 /* ================= billing =================
@@ -1090,6 +1686,11 @@ function billedHeaders(extra){
   if (k) h["X-License-Key"] = k;
   const c = clientId();
   if (c) h["X-Client-Id"] = c;
+  // Sent alongside, not instead of: the server prefers the session when there
+  // is one, and the client id is still what an un-signed-in visitor is filed
+  // under — so a request carrying both is the same person either way.
+  const s = sessionKey();
+  if (s) h["X-Session"] = s;
   return h;
 }
 
@@ -1191,6 +1792,28 @@ async function openPortal(){
 // of showing the same wall to a new visitor and to someone mid-upgrade.
 async function upgradeDetail(res){
   try { return (await res.json()).detail || null; } catch(e){ return null; }
+}
+
+// 503 from a model-backed endpoint: the server is running and answering, it
+// just has no Claude key. Distinct from a dead server, and distinct again from
+// a paywall — the fix is one setting, and saying "no server detected" or
+// showing a price would both send you looking in the wrong place.
+async function renderServerSetup(host, feature){
+  let message = "This server has no Claude API key set, so " + feature + " can't run.";
+  try {
+    const detail = (await (await fetch("/health")).json());
+    if (detail && detail.model_detail) message = detail.model_detail;
+  } catch(e){}
+  host.innerHTML = `
+    <div class="card">
+      <h3>${esc(feature)} isn't switched on here</h3>
+      <p class="sub">the server is running &mdash; it just has no key to write with</p>
+      <p class="readout">${esc(message)}</p>
+      <p class="readout">Put your key in <span class="mono">backend/.env</span> as
+        <span class="mono">ANTHROPIC_API_KEY=sk-ant-...</span> and restart the server
+        (<span class="mono">uvicorn app:app --port 8000</span>). The Style Mirror keeps
+        working either way &mdash; it never needed a key.</p>
+    </div>`;
 }
 
 const money = (cents, currency) => {
@@ -1622,7 +2245,9 @@ async function draftIt(){
   $("#cmOut").innerHTML = `<div class="card"><p class="readout">Drafting in your voice&hellip;</p></div>`;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000); // generation can take a few seconds
+    // Two model calls when the first draft drifts and gets rewritten, so the
+    // ceiling has to cover both — not one.
+    const timer = setTimeout(() => ctrl.abort(), 90000);
     const res = await fetch("/compose", {
       method: "POST", headers: billedHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ profile: ACTIVE_PROFILE, intent, type, to: to || null, polish, question }),
@@ -1630,11 +2255,18 @@ async function draftIt(){
     });
     clearTimeout(timer);
     if (res.status === 402) return renderUpgrade($("#cmOut"), "Compose", await upgradeDetail(res));
+    if (res.status === 503) return renderServerSetup($("#cmOut"), "Compose");
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!data.draft) throw new Error("empty");
     renderDraft(data.draft, data.match);
   } catch (e) {
+    if (e && e.name === "AbortError"){
+      $("#cmOut").innerHTML = `<div class="card"><h3>That took too long</h3>
+        <p class="sub">the server didn't answer within 90 seconds</p>
+        <p class="readout">Nothing was sent anywhere. Press <b>Build my draft</b> again &mdash; and if it happens twice, check the terminal running the server for an error.</p></div>`;
+      return;
+    }
     renderCommandFallback(intent, type, to, polish, question);
   }
 }
@@ -1795,7 +2427,11 @@ async function handleFiles(files){
       const fd = new FormData();
       forServer.forEach(f => fd.append("files", f, f.name));
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20000);
+      // A whole Drive export is one model call per document on the Pro path —
+      // 58 documents is minutes, not seconds. At the old 20s ceiling that
+      // upload aborted and fell through to the in-browser compute, so paying
+      // for the better segmentation bought a worse profile than the CLI's.
+      const timer = setTimeout(() => ctrl.abort(), 300000);
       // Profiling is free; the key only decides whether the server splits
       // prompts from answers with the model or with the pattern rules.
       const res = await fetch("/profile", {
@@ -1853,6 +2489,11 @@ function wire(){
 
   $("#fbCheck").addEventListener("click", ()=>{ checkDraft($("#fbBox").value.trim()); });
   $("#fbExample").addEventListener("click", ()=>{ $("#fbBox").value = SAMPLE_DRAFT; checkDraft(SAMPLE_DRAFT); });
+  $("#tpRun")?.addEventListener("click", runTestPrep);
+  $("#tpExample")?.addEventListener("click", ()=>{
+    $("#tpAbout").value = SAMPLE_PREP.about; $("#tpBox").value = SAMPLE_PREP.material; runTestPrep();
+  });
+  wireWork();
   wireCompose();
 
   document.querySelectorAll(".nav button").forEach(btn=> btn.addEventListener("click", ()=>{
@@ -1866,6 +2507,15 @@ function wire(){
     const next = cur==="dark" ? "light" : cur==="light" ? "dark"
       : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "dark");
     document.documentElement.setAttribute("data-theme", next);
+    // Remembered now. Reloading and landing back on the theme you just turned
+    // off is the sort of small thing that reads as the app not listening.
+    try { localStorage.setItem(THEME_STORE, next); } catch(e){}
+    renderChips();   // the chips preview the mode you're in
+  });
+  renderChips();
+  // Following the OS after it changes, but only while no choice has been made.
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+    if (!document.documentElement.getAttribute("data-theme")) renderChips();
   });
 }
 /* ================= share build =================
@@ -1876,18 +2526,30 @@ function wire(){
    run locally is untouched, and deleting the flag brings everything back. */
 function applyShareMode(){
   if (!window.STYLE_ENGINE_SHARE) return;
-  ["queue", "prep", "compose"].forEach(name => {
+  // Assignments stays: it's a real checklist now, kept in the visitor's own
+  // browser, and it needs nothing behind it. Test Prep and Compose go, because
+  // both read or write with the model and a static host has no server to ask.
+  ["prep", "compose"].forEach(name => {
     document.querySelector(`.nav button[data-panel="${name}"]`)?.remove();
     document.querySelector(`.panel[data-panel="${name}"]`)?.remove();
   });
+  // No server behind a static host, so there is nothing to sign in to. An
+  // email box that silently fails is worse than no email box.
+  document.querySelector("#acct")?.remove();
   const note = document.querySelector(".rail-note");
   if (note) note.textContent = "Reads your own writing and reports what it finds. Everything happens in this tab — nothing is uploaded, stored, or sent anywhere.";
 }
 
 applyShareMode();
 wire();
-// Ask the server whether anything is being sold, finish any checkout the
-// visitor is coming back from, then offer whatever profile it already holds
-// for this browser. All three no-op without a backend.
-refreshEntitlement().then(claimCheckout).then(findSaved).then(loadTrend);
+// Ask the server whether anything is being sold, finish any checkout or sign-in
+// the visitor is coming back from, then offer whatever profile and checklist it
+// already holds for them. All of it no-ops without a backend.
+refreshEntitlement()
+  .then(claimCheckout)
+  .then(refreshAccount)
+  .then(claimSignin)
+  .then(pullWork)
+  .then(findSaved)
+  .then(loadTrend);
 </script>

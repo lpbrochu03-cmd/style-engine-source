@@ -89,6 +89,51 @@ def _body(key: str, plan: str | None) -> tuple[str, str]:
     return text, html
 
 
+def _signin_body(link: str, returning: bool) -> tuple[str, str]:
+    """The sign-in email. Short on purpose: one link, one sentence about how
+    long it lasts, and a line telling someone who didn't ask that ignoring it is
+    the correct response — that line is the whole defence against an address
+    being used to pester someone."""
+    lead = "Here's your link back into Style Engine:" if returning else \
+           "Here's your link into Style Engine:"
+    text = (
+        f"{lead}\n\n"
+        f"    {link}\n\n"
+        "It works once and expires in 20 minutes.\n\n"
+        "If you didn't ask for this, ignore it — nothing was created and no one "
+        "can get in without this link.\n"
+    )
+    html = f"""\
+<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a;max-width:520px">
+  <p>{lead}</p>
+  <p><a href="{link}" style="display:inline-block;background:#1f4d34;color:#fff;
+        text-decoration:none;padding:11px 18px;border-radius:8px">Sign in to Style Engine</a></p>
+  <p style="color:#52525b;font-size:13px">It works once and expires in 20 minutes.</p>
+  <p style="color:#52525b;font-size:13px">If you didn't ask for this, ignore it &mdash;
+     nothing was created, and no one can get in without this link.</p>
+</div>"""
+    return text, html
+
+
+def send_signin(to: str, link: str, returning: bool = False) -> bool:
+    """Send one sign-in link. Same never-raises contract as the license mail.
+
+    No idempotency key here, unlike `send_license`: each request is a *new*
+    token and the previous one has just been expired, so collapsing two sends
+    into one would leave someone holding a link that no longer works.
+    """
+    if not enabled() or not to or not link:
+        return False
+    text, html = _signin_body(link, returning)
+    return _post({
+        "from": sender(),
+        "to": [to],
+        "subject": "Your Style Engine sign-in link",
+        "text": text,
+        "html": html,
+    })
+
+
 def send_license(to: str, key: str, plan: str | None = None, idempotency_id: str | None = None) -> bool:
     """Send one license key. Returns whether it went out.
 
@@ -100,23 +145,32 @@ def send_license(to: str, key: str, plan: str | None = None, idempotency_id: str
         return False
 
     text, html = _body(key, plan)
-    payload = json.dumps({
+    # Keyed on the subscription, so a replayed webhook or a success-page claim
+    # racing the webhook can't send the same key twice. Resend honours these for
+    # 24 hours, which is far longer than either window.
+    return _post({
         "from": sender(),
         "to": [to],
         "subject": "Your Style Engine Pro license key",
         "text": text,
         "html": html,
-    }).encode("utf-8")
+    }, idempotency_id=f"license-key/{idempotency_id}" if idempotency_id else None)
 
+
+def _post(body: dict, idempotency_id: str | None = None) -> bool:
+    """One send, with a single retry on anything that could be transient.
+
+    Shared by both messages this server sends. Never raises: every caller is
+    either a background task after a webhook was answered or a sign-in request
+    that must not 500 because a mail provider is having a minute.
+    """
+    payload = json.dumps(body).encode("utf-8")
     headers = {
         "Authorization": f"Bearer {api_key()}",
         "Content-Type": "application/json",
     }
-    # Keyed on the subscription, so a replayed webhook or a success-page claim
-    # racing the webhook can't send the same key twice. Resend honours these for
-    # 24 hours, which is far longer than either window.
     if idempotency_id:
-        headers["Idempotency-Key"] = f"license-key/{idempotency_id}"[:256]
+        headers["Idempotency-Key"] = idempotency_id[:256]
 
     for attempt in (1, 2):
         request = urllib.request.Request(API_URL, data=payload, headers=headers, method="POST")
