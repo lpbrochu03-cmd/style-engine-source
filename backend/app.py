@@ -1285,6 +1285,27 @@ def store_products(shelf: str = "main"):
     return {"shop": header, "products": products, "shelf": shelf}
 
 
+@app.get("/shop/{name}")
+def shop_image(name: str):
+    """A product's picture, from `shop/` beside the stock list.
+
+    The name is matched against what's actually in the folder rather than
+    joined onto a path and hoped about. `store.json` is a file anyone editing
+    the shop can type into, and "../backend/.env" is a perfectly ordinary
+    string to end up in a JSON field by accident — a whitelist can't be walked
+    out of, and a `..` check is a thing you have to remember to get right.
+
+    Cached hard, unlike the pages: a picture that changes gets a new filename,
+    because the shelf is edited by hand and nobody should have to think about
+    a stale image.
+    """
+    folder = ROOT / "shop"
+    match = next((p for p in folder.glob("*") if p.name == name and p.is_file()), None)
+    if match is None:
+        raise HTTPException(404, "No such picture.")
+    return FileResponse(str(match), headers={"Cache-Control": "public, max-age=86400"})
+
+
 def page(path: Path) -> FileResponse:
     """Serve one of the app's HTML files.
 

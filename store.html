@@ -136,6 +136,12 @@
   .item h3 { font-size: 17px; letter-spacing: -.02em; }
   .kind { font-family: ui-monospace, Consolas, monospace; font-size: 10px; text-transform: uppercase;
           letter-spacing: .14em; color: var(--ink-3); display: block; margin-bottom: 5px; }
+  /* Same rule as the shop's front room: a hard edge, and a height cap so a
+     wide screenshot can't push the rest of the row off the screen. */
+  .shot { display: block; margin: 10px 0 0; max-width: 480px; border: 1px solid var(--line);
+          border-radius: 3px; overflow: hidden; line-height: 0; }
+  .shot img { display: block; width: 100%; height: auto; max-height: 240px;
+              object-fit: cover; object-position: top left; }
   .blurb { color: var(--ink-2); font-size: 14.5px; margin: 8px 0 0; max-width: 58ch; }
   .detail { color: var(--ink-3); font-size: 13px; margin: 6px 0 0; max-width: 58ch; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -263,6 +269,8 @@ async function load(){
       <div>
         <span class="kind">${esc(KINDS[p.kind] || p.kind || "")}</span>
         <h3>${esc(p.name)}</h3>
+        ${p.image ? `<a class="shot" href="/shop/${encodeURIComponent(p.image)}" target="_blank" rel="noopener">
+          <img src="/shop/${encodeURIComponent(p.image)}" alt="${esc(p.name)}, as it looks when you open it" loading="lazy" decoding="async"></a>` : ""}
         <p class="blurb">${esc(p.blurb || "")}</p>
         ${p.detail ? `<p class="detail">${esc(p.detail)}</p>` : ""}
         ${(p.tags || []).length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}

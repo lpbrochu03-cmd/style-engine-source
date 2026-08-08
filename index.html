@@ -679,6 +679,15 @@
     background: repeating-linear-gradient(to right, var(--shop-line) 0 2px, transparent 2px 7px); }
   .lot-price { font-family: ui-monospace, Consolas, monospace; font-size: 19px;
     font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--shop-ink); flex: none; }
+  /* The picture, when a row has one. Bordered rather than floating, because
+     every product here is a window onto a screen and a hard edge says so.
+     Capped by height, not width: these are wide screenshots, and letting one
+     set its own height pushes the price off the top of the fold. */
+  .lot-shot { display: block; margin: 11px 0 0; max-width: 520px; border: 1px solid var(--shop-line);
+              border-radius: 3px; overflow: hidden; background: var(--shop-line); line-height: 0; }
+  .lot-shot img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover;
+                  object-position: top left; }
+  .lot-shot:hover { border-color: var(--shop-ink-2); }
   .lot-blurb { color: var(--shop-ink-2); font-size: 14px; line-height: 1.55; margin: 9px 0 0; max-width: 58ch; }
   .lot-detail { color: var(--shop-ink-2); opacity: .78; font-size: 12.5px; line-height: 1.55;
                 margin: 7px 0 0; max-width: 58ch; }
@@ -1863,6 +1872,8 @@ async function loadStore(){
           <span class="lot-leader" aria-hidden="true"></span>
           <span class="lot-price">${esc(priceOf(p.price, p.currency))}</span>
         </div>
+        ${p.image ? `<a class="lot-shot" href="${serverUrl("/shop/" + encodeURIComponent(p.image))}" target="_blank" rel="noopener">
+          <img src="${serverUrl("/shop/" + encodeURIComponent(p.image))}" alt="${esc(p.name)}, as it looks when you open it" loading="lazy" decoding="async"></a>` : ""}
         <p class="lot-blurb">${esc(p.blurb || "")}</p>
         ${p.detail ? `<p class="lot-detail">${esc(p.detail)}</p>` : ""}
         <div class="lot-foot">

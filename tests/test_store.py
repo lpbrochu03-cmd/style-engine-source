@@ -219,5 +219,31 @@ check("and the shop is its own material, not another ruled panel",
       'class="shop"' in page and 'background: var(--pay)' in page,
       "the Store side has to be tellable from the Service side at a glance")
 
+print("\npictures on the shelf")
+catalogue = json.loads((ROOT / "store.json").read_text(encoding="utf-8"))
+pictured = [p for p in catalogue["products"] if p.get("image")]
+check("some stock has a picture", len(pictured) >= 3,
+      "the three single-file products are the ones a screenshot actually sells")
+# The one that matters. A filename is typed by hand into a JSON file, and a
+# typo here is a broken frame on the shelf that nothing else would catch —
+# the row still renders, the server still answers, and only a human looking
+# at the page sees the difference.
+for p in pictured:
+    shot = ROOT / "shop" / p["image"]
+    check(f"{p['image']} is a file that exists", shot.is_file(),
+          f"{p['id']} points at shop/{p['image']}, which isn't there")
+check("and every picture is reachable through the route, not the filesystem",
+      all(client.get(f"/shop/{p['image']}").status_code == 200 for p in pictured))
+check("a name that isn't in the folder is refused",
+      client.get("/shop/nope.png").status_code == 404)
+# Matched against the folder listing rather than joined onto a path, so the
+# usual escapes have nothing to escape from.
+for probe in ("../store.json", "..%2Fstore.json", "....//store.json"):
+    check(f"{probe!r} gets nothing", client.get(f"/shop/{probe}").status_code in (307, 400, 404),
+          "store.json is edited by hand; a filename field is a path if you let it be")
+check("stock with no picture renders no frame at all",
+      '${p.image ?' in (ROOT / "store.html").read_text(encoding="utf-8"),
+      "an empty bordered box reads worse than a row that never promised one")
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)
