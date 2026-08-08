@@ -37,8 +37,8 @@ def check(label, cond, detail=""):
         print(f"  FAIL  {label}  {detail}")
 
 
-def built(name, api=""):
-    return build_share.build(TMP / name, api).read_text(encoding="utf-8")
+def built(name, api="", pages=None):
+    return build_share.build(TMP / name, api, pages).read_text(encoding="utf-8")
 
 
 print("\nthe source the build reads")
@@ -64,8 +64,9 @@ print("\nbuilt against a backend")
 wired = built("wired", "https://api.example.com")
 check("share mode is still on", "window.STYLE_ENGINE_SHARE = true" in wired)
 check("and the backend is named", '"https://api.example.com"' in wired)
-check("the two builds differ by exactly the flag",
-      len(wired) - len(plain) == len(build_share.api_flag("https://api.example.com")),
+check("the two builds differ by exactly their flags",
+      len(wired) - len(plain)
+      == len(build_share.api_flag("https://api.example.com")) - len(build_share.pages_flag("..")),
       "one source, one splice — a second copy of the app would drift")
 
 print("\nthe URL is quoted, not pasted")
@@ -110,14 +111,51 @@ check("with no backend it says nothing is sent",
 check("with one, it stops saying that",
       "your writing is never uploaded" in wired,
       "the sentence has to survive the page gaining an email box")
-# Resolved in the browser, not at build time, so what's checkable here is that
-# both links are built through serverUrl rather than hardcoded to a path that
-# only exists next to a running server.
-check("and links Privacy and Terms through the backend, not at a bare path",
-      wired.count('href="${serverUrl("/privacy")}"') == 2
-      and wired.count('href="${serverUrl("/terms")}"') == 2,
-      "collecting an address is what obliges the link: one pair in the rail, "
-      "one under the form")
+
+print("\nPrivacy and Terms, which have to be reachable from every build")
+# The live bug this section was written for: with no --api, serverUrl() returns
+# "/privacy" unchanged, and on a project site (user.github.io/repo/) that is the
+# *host's* 404, not ours. It looked right in every local test, because locally a
+# server does answer /privacy.
+check("no link is hardcoded to a bare server path any more",
+      'href="${serverUrl("/privacy")}"' not in source
+      and 'href="${serverUrl("/terms")}"' not in source,
+      "serverUrl is for the pages only a backend renders; these two outlive it")
+check("every rendered pair goes through legalUrl",
+      source.count('href="${legalUrl("/privacy")}"') == 4
+      and source.count('href="${legalUrl("/terms")}"') == 4,
+      "the account card, the waiting-list form, and the shared build's note in "
+      "both of its versions — with a backend and without one")
+check("and the pair written into the document is marked for the same sweep",
+      source.count('data-legal="/privacy"') == 1
+      and source.count('data-legal="/terms"') == 1)
+check("which keeps a working href in the markup regardless",
+      '<a href="/privacy" data-legal="/privacy"' in source,
+      "if the script never runs, the local app is still right")
+check("a build with no backend climbs to the site's own pages",
+      'window.STYLE_ENGINE_PAGES = ".."' in plain,
+      "the app is served at /app/, one level under /privacy/")
+check("a build with a backend lets that backend render them",
+      "window.STYLE_ENGINE_PAGES =" not in wired,
+      "there is a real /privacy route there, serving the same markdown")
+check("and --pages overrides either way",
+      'window.STYLE_ENGINE_PAGES = "/legal"'
+      in built("legal", "https://api.example.com", "/legal"))
+check("the app run locally is untouched by all of it",
+      "window.STYLE_ENGINE_PAGES =" not in source,
+      "no flag set means legalUrl falls back to the server's own routes")
+# What the string checks above could not see, and a browser could: share mode
+# rewrites the rail note wholesale, so the pair sitting in the markup was
+# deleted on arrival and nothing replaced it. The links were not broken on the
+# live site — they were absent, which no count of hrefs in the file would catch.
+check("share mode puts the pair back after it rewrites the note",
+      'if (PAGES_BASE) note.insertAdjacentHTML("beforeend",' in plain,
+      "applyShareMode replaces .rail-note; without this the shared build has no "
+      "route to either page at all")
+check("and leaves it alone when there is genuinely nowhere to point",
+      plain.index("if (PAGES_BASE) note.insertAdjacentHTML")
+      > plain.index('note.textContent = "Reads your own writing'),
+      "a standalone file with no site around it links nothing, correctly")
 
 print("\nwhat a stranger's homework does on the page they were sent")
 # The sharpest edge on the whole build. Before --api this was safe by accident:

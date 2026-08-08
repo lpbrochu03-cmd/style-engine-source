@@ -29,9 +29,17 @@ and says so. Nothing asks for an email, because there would be nowhere to put
 one — a form that quietly drops what people type is worse than no form.
 
 With it, every app-relative request goes to that backend instead of to the
-static host, which gives the shared page three things it cannot have on its own:
-the waiting list under the Mirror, the shop, and the Privacy and Terms pages
-that collecting an address obliges you to link.
+static host, which gives the shared page two things it cannot have on its own:
+the waiting list under the Mirror, and the shop.
+
+Privacy and Terms are handled separately, by `--pages`, because they are the one
+thing the page needs whether or not a backend exists — collecting an address
+obliges you to link them, and printing "for 13 and over" beside a dead link is
+worse than printing neither. Locally they are two routes the server renders. On
+a static host they are two folders the site publishes, and this page sits at
+/app/, one level below them, so the link has to climb: `--pages` defaults to
+`..` when there is no --api and to the backend when there is. Pass it only if
+the built page lands somewhere that does not match either shape.
 
 Two things have to be true on the backend before that works, and both are
 one-line settings — see "Putting the free half somewhere public" in README.md:
@@ -58,6 +66,32 @@ FLAG = "<script>window.STYLE_ENGINE_SHARE = true;</script>\n"
 # The page opens with its <title>; the flags go straight after, so they're set
 # long before the app's own script runs at the bottom of the document.
 ANCHOR = "<title>Style Engine</title>"
+
+
+def pages_flag(pages: str) -> str:
+    """Where the built page should look for Privacy and Terms.
+
+    Locally those are two routes the server renders. On a static host they are
+    two folders the site publishes, and the app is not at the site root — it is
+    at /app/, one level below them — so the link has to climb. Getting this
+    wrong is invisible until a stranger clicks Privacy on the live site and
+    lands on the host's 404, which is why it defaults rather than waiting to be
+    passed.
+    """
+    import json
+
+    return f"<script>window.STYLE_ENGINE_PAGES = {json.dumps(pages)};</script>\n"
+
+
+def default_pages(api: str) -> str:
+    """`../` unless a backend is answering, in which case that backend serves them.
+
+    Both defaults are the right answer for the deployment they describe, so
+    neither is a flag anyone has to remember: with --api the server renders
+    /privacy itself; without one, the only copy that exists is the site's own
+    published page sitting beside /app/.
+    """
+    return "" if api else ".."
 
 
 def api_flag(api: str) -> str:
@@ -87,7 +121,7 @@ def check_api(api: str) -> str:
     return api.rstrip("/")
 
 
-def build(out_dir: Path, api: str = "") -> Path:
+def build(out_dir: Path, api: str = "", pages: str | None = None) -> Path:
     html = SOURCE.read_text(encoding="utf-8")
     if ANCHOR not in html:
         sys.exit(f"Couldn't find {ANCHOR!r} in index.html — has the title changed?")
@@ -95,8 +129,12 @@ def build(out_dir: Path, api: str = "") -> Path:
         sys.exit("index.html has no share-mode support (applyShareMode is missing).")
     if api and "STYLE_ENGINE_API" not in html:
         sys.exit("index.html has no API-base support (the fetch shim is missing).")
+    if pages is None:
+        pages = default_pages(api)
+    if pages and "STYLE_ENGINE_PAGES" not in html:
+        sys.exit("index.html has no pages-base support (legalUrl is missing).")
 
-    flags = FLAG + (api_flag(api) if api else "")
+    flags = FLAG + (api_flag(api) if api else "") + (pages_flag(pages) if pages else "")
     out_dir.mkdir(exist_ok=True)
     out = out_dir / "index.html"
     out.write_text(html.replace(ANCHOR, ANCHOR + "\n" + flags, 1), encoding="utf-8")
@@ -117,10 +155,13 @@ def main(argv: list[str] | None = None) -> None:
                     help="folder to write into (default: share; use docs for GitHub Pages)")
     ap.add_argument("--api", default="",
                     help="origin of the backend the page should talk to, e.g. https://api.example.com")
+    ap.add_argument("--pages", default=None,
+                    help="where Privacy and Terms are published, relative to this page "
+                         "(default: .. without --api, the backend with one; pass '' for the backend)")
     args = ap.parse_args(argv)
 
     api = check_api(args.api) if args.api else ""
-    out = build(ROOT / args.out, api)
+    out = build(ROOT / args.out, api, args.pages)
     kb = out.stat().st_size / 1024
     # `share` and `docs` sit under the project and read best shortened. An
     # absolute path somewhere else is legal too, and shortening that one raises
@@ -137,6 +178,12 @@ def main(argv: list[str] | None = None) -> None:
     else:
         print("no backend: the Mirror works, nothing is sent, and nothing asks for an email.")
         print("  add --api https://your-backend to turn on the waiting list and the shop.")
+    pages = args.pages if args.pages is not None else default_pages(api)
+    if pages:
+        print(f"privacy & terms: {pages}/privacy/ and {pages}/terms/ — the site publishes those,")
+        print("  so they must exist there or the links in the footer go nowhere.")
+    else:
+        print(f"privacy & terms: rendered by {api or 'the server this is served from'}")
     print(f"test it:  python -m http.server 8123 --directory {args.out}")
     print("then open http://localhost:8123")
 
