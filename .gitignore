@@ -31,10 +31,16 @@ venv/
 *.egg-info/
 
 # Build output from build_share.py. Generated from index.html, so committing it
-# means it can silently go stale. The exception is docs/ — GitHub Pages can only
-# serve a repo's root or its docs/ folder, so that one has to be committed if
-# you deploy that way: `python build_share.py docs`.
+# means it can silently go stale. Both are ignored here because the live site is
+# deployed from the separate style-engine-site repo, not from this one — this
+# repo is the source, and a stale copy of the built page sitting in it would
+# only ever be a second answer to a question that already has one.
 share/
+docs/
+
+# The working note for the payment link. The link itself is public by design,
+# but a file of "here is how the money reaches me" belongs on your disk.
+ads/LINK.txt
 
 # Test and tooling scratch
 .playwright-mcp/
