@@ -136,6 +136,38 @@
   .item h3 { font-size: 17px; letter-spacing: -.02em; }
   .kind { font-family: ui-monospace, Consolas, monospace; font-size: 10px; text-transform: uppercase;
           letter-spacing: .14em; color: var(--ink-3); display: block; margin-bottom: 5px; }
+  /* Developer mode. Deliberately unlike the shop around it — dashed edge, flat
+     ground, no animation — because the one mistake worth designing against is
+     forgetting which mode you're in and typing a note to yourself into a blurb
+     a customer reads. */
+  .dev { border: 1px dashed var(--ink-3); border-radius: 4px; padding: 14px 16px 12px;
+         margin: 0 0 22px; background: rgba(255,255,255,.02); }
+  .dev[hidden] { display: none; }
+  .dev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .dev-head h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .16em; color: var(--ink-3); }
+  .dev-shelves { display: flex; gap: 6px; }
+  .dev-shelves button { font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 3px;
+    border: 1px solid var(--line); background: none; color: var(--ink-2); cursor: pointer; }
+  .dev-shelves button[aria-selected="true"] { border-color: var(--ink-2); color: var(--ink); }
+  .dev-sign { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .dev-sign input { flex: 1 1 180px; min-width: 0; }
+  .dev .note { margin-top: 9px; min-height: 1em; }
+  .dev .note.bad { color: var(--clay, #c8776a); }
+
+  /* The per-product form, folded into the row it edits so there is never a
+     question about which product you are changing. */
+  .edit { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
+  .edit[hidden] { display: none; }
+  .edit label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .edit input, .edit textarea, .edit select { width: 100%; font: inherit; font-size: 13.5px;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px; }
+  .edit textarea { resize: vertical; min-height: 54px; }
+  .edit-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .edit-row > div { flex: 1 1 130px; min-width: 0; }
+  .edit-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .edit .danger { margin-left: auto; color: var(--clay, #c8776a); border-color: currentColor; }
+  .btn.dev-edit { font-size: 12px; padding: 4px 10px; }
+
   /* Same rule as the shop's front room: a hard edge, and a height cap so a
      wide screenshot can't push the rest of the row off the screen. */
   .shot { display: block; margin: 10px 0 0; max-width: 480px; border: 1px solid var(--line);
@@ -204,6 +236,23 @@
     </aside>
 
     <div>
+      <!-- Developer mode. Absent unless the server has an owner key AND this
+           browser is holding it — see devInit(). Everything inside writes to
+           store.json, so it is never merely hidden. -->
+      <section class="dev" id="dev" hidden>
+        <div class="dev-head">
+          <h2>Developer mode</h2>
+          <div class="dev-shelves" id="devShelves" role="tablist"></div>
+        </div>
+        <div class="dev-sign">
+          <input id="devShopName" placeholder="Shop name" maxlength="80">
+          <input id="devShopTag" placeholder="Tagline" maxlength="200">
+          <button class="btn" id="devRenameShelf">Rename shelf</button>
+          <button class="btn primary" id="devAdd">Add product</button>
+        </div>
+        <p class="note" id="devNote"></p>
+      </section>
+
       <section class="stock" id="stock"></section>
       <p class="foot" id="foot"></p>
     </div>
@@ -226,10 +275,23 @@ const money = (cents, currency) => {
 
 const KINDS = { digital: "Digital", merch: "Merch" };
 
+/* Which shelf this page is showing. Always the back room for a visitor — that
+   is what the door leads to. Developer mode is the only thing that moves it,
+   because editing the front shop from in here beats keeping two editors. */
+let SHELF = "back";
+let CURRENT_SHOP = {};
+
+// The same key the app stores when you paste one at a paywall, read from the
+// same origin's localStorage — so unlocking the app unlocks this too, and the
+// owner key is never typed twice.
+const LICENSE_STORE = "style-engine-license";
+const ownerKey = () => { try { return localStorage.getItem(LICENSE_STORE) || ""; } catch(e){ return ""; } };
+const devHeaders = (extra) => Object.assign({ "X-License-Key": ownerKey() }, extra || {});
+
 async function load(){
   let data;
   try {
-    const res = await fetch("/store/products?shelf=back");
+    const res = await fetch("/store/products?shelf=" + encodeURIComponent(SHELF));
     if (!res.ok) throw new Error(String(res.status));
     data = await res.json();
   } catch (e) {
@@ -239,6 +301,9 @@ async function load(){
   }
 
   const shop = data.shop || {};
+  // Kept so developer mode's rename fields can show what this shelf is
+  // currently called rather than making you remember.
+  CURRENT_SHOP = shop;
   // The sign is fixed — this room is called one thing. store.json's name is
   // still what the *app* calls the shelf, so it isn't wasted.
   $("#shopTag").textContent = shop.tagline || "";
@@ -275,6 +340,8 @@ async function load(){
         ${p.detail ? `<p class="detail">${esc(p.detail)}</p>` : ""}
         ${(p.tags || []).length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
         <div class="ask-box" id="ask-${esc(p.id)}" hidden></div>
+        ${DEV ? `<button class="btn dev-edit" data-edit="${esc(p.id)}">Edit</button>
+        <div class="edit" id="edit-${esc(p.id)}" hidden></div>` : ""}
       </div>
       <div class="right">
         <span class="price">${esc(money(p.price, p.currency))}</span>
@@ -285,6 +352,11 @@ async function load(){
 
   $("#stock").querySelectorAll(".ask").forEach(btn =>
     btn.addEventListener("click", () => askToBuy(btn.dataset.ask, btn.dataset.name, btn)));
+  if (DEV) {
+    STOCK = products;
+    $("#stock").querySelectorAll("[data-edit]").forEach(btn =>
+      btn.addEventListener("click", () => toggleEditor(btn.dataset.edit)));
+  }
 
   const soon = products.filter(p => p.status !== "live").length;
   $("#foot").textContent = soon
@@ -375,5 +447,178 @@ $("#code").addEventListener("keydown", e => { if (e.key === "Enter") $("#email")
 const fromUrl = new URLSearchParams(location.search).get("code");
 if (fromUrl) $("#code").value = fromUrl.toUpperCase().slice(0, 24);
 
-load();
+/* ===================== DEVELOPER MODE =====================
+   Off unless the server has an owner key set AND this browser is holding it.
+   The server decides both — /store/edit/state is asked rather than guessed at,
+   and every write is checked again server-side, so hiding the UI is a courtesy
+   and not the security. */
+let DEV = false;
+let STOCK = [];
+let META = { shelves: ["main", "back"], statuses: ["live", "soon", "hidden"], kinds: ["digital", "merch"] };
+
+const devNote = (msg, bad) => {
+  const el = $("#devNote");
+  el.className = bad ? "note bad" : "note";
+  el.textContent = msg || "";
+};
+
+async function devInit(){
+  let state;
+  try {
+    const res = await fetch("/store/edit/state", { headers: devHeaders() });
+    state = await res.json();
+  } catch (e) { return; }
+  // Not unlocked is not an error worth shouting about: most people opening this
+  // page are not the person who runs the server, and a locked panel they can
+  // see is an invitation to try keys.
+  if (!state.enabled || !state.unlocked) return;
+  DEV = true;
+  META = Object.assign(META, state);
+  $("#dev").hidden = false;
+  renderShelfTabs();
+  $("#devAdd").addEventListener("click", addProduct);
+  $("#devRenameShelf").addEventListener("click", renameShelf);
+  await load();
+  syncSign();
+}
+
+function renderShelfTabs(){
+  $("#devShelves").innerHTML = META.shelves.map(s =>
+    `<button role="tab" data-shelf="${esc(s)}" aria-selected="${s === SHELF}">${
+      s === "back" ? "Back room" : "Front shop"}</button>`).join("");
+  $("#devShelves").querySelectorAll("[data-shelf]").forEach(btn =>
+    btn.addEventListener("click", async () => {
+      SHELF = btn.dataset.shelf;
+      renderShelfTabs();
+      devNote("");
+      await load();
+      syncSign();
+    }));
+}
+
+// The sign fields follow whichever shelf is selected, so "Rename shelf" can
+// never quietly rename the other one.
+function syncSign(){
+  $("#devShopName").value = (CURRENT_SHOP.name || "");
+  $("#devShopTag").value = (CURRENT_SHOP.tagline || "");
+}
+
+async function devSend(url, body){
+  const res = await fetch(url, {
+    method: "POST",
+    headers: devHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That didn't work.");
+  return data;
+}
+
+async function renameShelf(){
+  try {
+    await devSend("/store/edit/shop", {
+      shelf: SHELF, name: $("#devShopName").value, tagline: $("#devShopTag").value,
+    });
+    devNote("Renamed.");
+    await load();
+  } catch (e) { devNote(e.message, true); }
+}
+
+async function addProduct(){
+  const id = (prompt("An id for the new product — lowercase, hyphens, no spaces:") || "").trim().toLowerCase();
+  if (!id) return;
+  try {
+    await devSend("/store/edit/product", { id, name: id.replace(/-/g, " "), shelf: SHELF, status: "soon", price: 0 });
+    devNote(`Added ${id}. Fill it in below.`);
+    await load();
+    toggleEditor(id);
+  } catch (e) { devNote(e.message, true); }
+}
+
+function toggleEditor(id){
+  const host = $("#edit-" + CSS.escape(id));
+  if (!host) return;
+  if (!host.hidden) { host.hidden = true; host.innerHTML = ""; return; }
+  const p = STOCK.find(x => x.id === id) || {};
+  const opts = (list, chosen) => list.map(v =>
+    `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(v)}</option>`).join("");
+  host.innerHTML = `
+    <div><label for="f-name-${esc(id)}">Name</label>
+      <input id="f-name-${esc(id)}" value="${esc(p.name || "")}" maxlength="80"></div>
+    <div><label for="f-blurb-${esc(id)}">Description</label>
+      <textarea id="f-blurb-${esc(id)}" maxlength="400">${esc(p.blurb || "")}</textarea></div>
+    <div><label for="f-detail-${esc(id)}">Detail (the smaller line under it)</label>
+      <textarea id="f-detail-${esc(id)}" maxlength="600">${esc(p.detail || "")}</textarea></div>
+    <div class="edit-row">
+      <div><label for="f-price-${esc(id)}">Price in cents</label>
+        <input id="f-price-${esc(id)}" type="number" min="0" value="${esc(p.price ?? 0)}"></div>
+      <div><label for="f-code-${esc(id)}">Code</label>
+        <input id="f-code-${esc(id)}" value="${esc(p.code || "")}" maxlength="12"></div>
+      <div><label for="f-status-${esc(id)}">Status</label>
+        <select id="f-status-${esc(id)}">${opts(META.statuses, p.status || "soon")}</select></div>
+      <div><label for="f-kind-${esc(id)}">Kind</label>
+        <select id="f-kind-${esc(id)}">${opts(META.kinds, p.kind || "digital")}</select></div>
+      <div><label for="f-shelf-${esc(id)}">Shelf</label>
+        <select id="f-shelf-${esc(id)}">${opts(META.shelves, p.shelf || "main")}</select></div>
+    </div>
+    <div><label for="f-tags-${esc(id)}">Tags, commas between them</label>
+      <input id="f-tags-${esc(id)}" value="${esc((p.tags || []).join(", "))}"></div>
+    <div><label for="f-img-${esc(id)}">Picture ${p.image ? `— currently ${esc(p.image)}` : ""}</label>
+      <input id="f-img-${esc(id)}" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div>
+    <div class="edit-actions">
+      <button class="btn primary" data-save="${esc(id)}">Save</button>
+      <button class="btn" data-cancel="${esc(id)}">Cancel</button>
+      <button class="btn danger" data-delete="${esc(id)}">Delete</button>
+    </div>`;
+  host.hidden = false;
+  host.querySelector("[data-save]").addEventListener("click", () => saveProduct(id));
+  host.querySelector("[data-cancel]").addEventListener("click", () => toggleEditor(id));
+  host.querySelector("[data-delete]").addEventListener("click", () => deleteProduct(id));
+}
+
+async function saveProduct(id){
+  const v = f => $("#f-" + f + "-" + CSS.escape(id));
+  try {
+    // The picture goes first and separately: it is multipart, and it is the one
+    // part that can fail on its own terms (wrong type, too big) without the
+    // text being wrong.
+    const file = v("img").files && v("img").files[0];
+    if (file) {
+      const form = new FormData();
+      form.append("id", id);
+      form.append("file", file);
+      const res = await fetch("/store/edit/image", { method: "POST", headers: devHeaders(), body: form });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof out.detail === "string" ? out.detail : "That picture wasn't accepted.");
+    }
+    await devSend("/store/edit/product", {
+      id,
+      name: v("name").value,
+      blurb: v("blurb").value,
+      detail: v("detail").value,
+      code: v("code").value,
+      price: Number(v("price").value || 0),
+      status: v("status").value,
+      kind: v("kind").value,
+      shelf: v("shelf").value,
+      tags: v("tags").value,
+    });
+    devNote("Saved.");
+    await load();
+  } catch (e) { devNote(e.message, true); }
+}
+
+async function deleteProduct(id){
+  // No confirm() — a modal dialog blocks the page hard enough that a mistyped
+  // key can strand it. Typing the id back is a slower, surer gate anyway.
+  const typed = (prompt(`Type the id to delete it for good:\n\n${id}`) || "").trim();
+  if (typed !== id) { devNote("Not deleted — that didn't match.", true); return; }
+  try {
+    await devSend("/store/edit/delete", { id });
+    devNote(`Deleted ${id}.`);
+    await load();
+  } catch (e) { devNote(e.message, true); }
+}
+
+load().then(devInit);
 </script>

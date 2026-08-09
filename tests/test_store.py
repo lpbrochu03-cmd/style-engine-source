@@ -245,5 +245,91 @@ check("stock with no picture renders no frame at all",
       '${p.image ?' in (ROOT / "store.html").read_text(encoding="utf-8"),
       "an empty bordered box reads worse than a row that never promised one")
 
+print("\ndeveloper mode: off unless it's deliberately on")
+import shopedit                                              # noqa: E402
+# Point the editor at a copy. These tests write files, and the one thing they
+# must never write is the real catalogue sitting next to them in the repo.
+shopedit.CATALOGUE = TMP / "store.json"
+shopedit.PICTURES = TMP / "shop"
+shopedit.PICTURES.mkdir(exist_ok=True)
+shopedit.CATALOGUE.write_text(json.dumps({
+    "_comment": ["kept"], "shop": {"name": "Back"}, "shop_main": {"name": "Front"},
+    "products": [{"id": "keep-me", "name": "Keep", "shelf": "main", "price": 100}],
+}), encoding="utf-8")
+
+# STYLE_ENGINE_OWNER_KEY was popped at the top of this file, which is exactly
+# the state a fresh server starts in — and the state where an "is it enabled"
+# check written the wrong way round would hand a stranger a file editor.
+check("with no owner key there is no developer mode", not shopedit.enabled())
+check("and the state endpoint says so plainly",
+      client.get("/store/edit/state").json()["enabled"] is False)
+check("a write is 404, not 403", client.post("/store/edit/product", json={"id": "x"}).status_code == 404,
+      "nothing to be unauthorised against — the feature isn't there")
+check("no key opens it while it's off", not shopedit.authorised("anything"))
+
+os.environ["STYLE_ENGINE_OWNER_KEY"] = "test_owner_key_long_enough_to_pass"
+OWNER = {"X-License-Key": "test_owner_key_long_enough_to_pass"}
+check("setting the key turns it on", shopedit.enabled())
+check("the right key is accepted", shopedit.authorised("test_owner_key_long_enough_to_pass"))
+check("a wrong key of the same length is not",
+      not shopedit.authorised("test_owner_key_long_enough_to_XXXX"))
+check("and an empty one never is", not shopedit.authorised("") and not shopedit.authorised(None))
+check("a write with no key is refused",
+      client.post("/store/edit/product", json={"id": "sneak", "name": "Sneak"}).status_code == 403)
+
+print("\ndeveloper mode: editing")
+r = client.post("/store/edit/product", json={"id": "new-thing", "name": "New Thing",
+                                             "price": 500, "shelf": "back", "tags": "a, b"}, headers=OWNER)
+check("a product can be added", r.status_code == 200 and r.json()["product"]["id"] == "new-thing")
+check("tags typed as one line become a list", r.json()["product"]["tags"] == ["a", "b"])
+r = client.post("/store/edit/product", json={"id": "new-thing", "name": "Renamed"}, headers=OWNER)
+check("editing one field leaves the others alone",
+      r.json()["product"]["name"] == "Renamed" and r.json()["product"]["price"] == 500,
+      "a form that posts one field shouldn't blank the rest of the row")
+saved = json.loads(shopedit.CATALOGUE.read_text(encoding="utf-8"))
+check("the comment block survives a write", saved.get("_comment") == ["kept"],
+      "the file documents itself for whoever opens it next; an editor that eats "
+      "that is worse than no editor")
+check("and the product that was already there is untouched",
+      any(p["id"] == "keep-me" for p in saved["products"]))
+for bad, why in (({"id": "Has Spaces"}, "id"), ({"id": "new-thing", "price": -1}, "price"),
+                 ({"id": "new-thing", "status": "nope"}, "status"),
+                 ({"id": "new-thing", "shelf": "attic"}, "shelf")):
+    check(f"a bad {why} is refused",
+          client.post("/store/edit/product", json=bad, headers=OWNER).status_code == 400)
+check("a shelf can be renamed",
+      client.post("/store/edit/shop", json={"shelf": "main", "name": "The workshop"},
+                  headers=OWNER).json()["shop"]["name"] == "The workshop")
+check("but not one that doesn't exist",
+      client.post("/store/edit/shop", json={"shelf": "attic", "name": "x"}, headers=OWNER).status_code == 400)
+
+print("\ndeveloper mode: pictures")
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+check("a real png is accepted and renamed after the product",
+      shopedit.save_picture("new-thing", "whatever-they-called-it.png", PNG) == "new-thing.png",
+      "the caller's filename is read for its extension and then thrown away")
+for name, blob, why in ((("x.png"), b"<html>hi", "a page wearing a png extension"),
+                        (("x.html"), PNG, "an extension that isn't an image at all"),
+                        (("x.png"), b"", "an empty file")):
+    try:
+        shopedit.save_picture("new-thing", name, blob)
+        check(f"refused: {why}", False, "it was accepted")
+    except shopedit.EditError:
+        check(f"refused: {why}", True)
+check("an oversized picture is refused",
+      isinstance(getattr(shopedit, "MAX_IMAGE_BYTES", None), int))
+try:
+    shopedit.save_picture("new-thing", "big.png", PNG + b"\0" * shopedit.MAX_IMAGE_BYTES)
+    check("a picture over the cap is refused", False, "it was accepted")
+except shopedit.EditError:
+    check("a picture over the cap is refused", True)
+check("deleting a product takes its picture with it",
+      (shopedit.PICTURES / "new-thing.png").is_file()
+      and (shopedit.remove("new-thing") or True)
+      and not (shopedit.PICTURES / "new-thing.png").exists())
+check("and deleting something that isn't there says so",
+      client.post("/store/edit/delete", json={"id": "ghost"}, headers=OWNER).status_code == 400)
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

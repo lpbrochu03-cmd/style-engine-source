@@ -31,7 +31,8 @@ from types import SimpleNamespace
 # Import the sibling modules (segment.py, profile_builder.py, compose.py).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import (BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Request,
+                     UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
@@ -40,6 +41,7 @@ import accounts
 import billing
 import emailer
 import ratelimit
+import shopedit
 import store
 import promos
 import waitlist
@@ -1283,6 +1285,107 @@ def store_products(shelf: str = "main"):
     ]
     header = data.get("shop" if shelf == "back" else "shop_main", {})
     return {"shop": header, "products": products, "shelf": shelf}
+
+
+def _editor(key: str | None):
+    """Every write below goes through here first.
+
+    Two separate refusals on purpose. A server with no owner key set has no
+    developer mode to be wrong about, and says so — that's a configuration
+    answer, not a permission one. A server that has one and was handed the
+    wrong key says only that the key is wrong.
+    """
+    if not shopedit.enabled():
+        raise HTTPException(
+            404,
+            "This server has no developer mode: STYLE_ENGINE_OWNER_KEY isn't set.",
+        )
+    if not shopedit.authorised(key):
+        raise HTTPException(403, "That isn't the owner key for this server.")
+
+
+@app.get("/store/edit/state")
+def store_edit_state(x_license_key: str = Header("")):
+    """Whether the page should offer developer mode, and whether this key opens it.
+
+    Deliberately answers without the key too, so the page can tell "this server
+    can't do that" apart from "you aren't signed in as the owner" and say the
+    right thing instead of hiding the button for both reasons.
+    """
+    return {
+        "enabled": shopedit.enabled(),
+        "unlocked": shopedit.enabled() and shopedit.authorised(x_license_key),
+        "shelves": list(shopedit.SHELVES),
+        "statuses": list(shopedit.STATUSES),
+        "kinds": list(shopedit.KINDS),
+    }
+
+
+@app.post("/store/edit/product")
+async def store_edit_product(request: Request, x_license_key: str = Header("")):
+    """Add a product or change one. The id decides which."""
+    _editor(x_license_key)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "That wasn't valid JSON.") from None
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Send one product as an object.")
+    try:
+        return {"product": shopedit.upsert(body)}
+    except shopedit.EditError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@app.post("/store/edit/delete")
+async def store_edit_delete(request: Request, x_license_key: str = Header("")):
+    _editor(x_license_key)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "That wasn't valid JSON.") from None
+    try:
+        shopedit.remove(str((body or {}).get("id") or "").strip().lower())
+    except shopedit.EditError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {"ok": True}
+
+
+@app.post("/store/edit/shop")
+async def store_edit_shop(request: Request, x_license_key: str = Header("")):
+    """Rename a shelf — the sign over the door, not the stock under it."""
+    _editor(x_license_key)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "That wasn't valid JSON.") from None
+    body = body or {}
+    try:
+        header = shopedit.rename_shelf(
+            str(body.get("shelf") or "").strip().lower(),
+            body.get("name"),
+            body.get("tagline"),
+        )
+    except shopedit.EditError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {"shop": header}
+
+
+@app.post("/store/edit/image")
+async def store_edit_image(
+    id: str = Form(""),
+    file: UploadFile = File(...),
+    x_license_key: str = Header(""),
+):
+    """Upload a picture for one product and put it on the shelf in one step."""
+    _editor(x_license_key)
+    blob = await file.read()
+    try:
+        name = shopedit.save_picture(id, file.filename or "", blob)
+        product = shopedit.upsert({"id": id.strip().lower(), "image": name})
+    except shopedit.EditError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {"image": name, "product": product}
 
 
 @app.get("/shop/{name}")
