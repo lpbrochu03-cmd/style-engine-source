@@ -63,6 +63,12 @@ trailing slash: `https://lpbrochu03-cmd.github.io`. Get it wrong and the
 browser blocks every call before it leaves the page, and nothing in the server
 logs will mention it, because the request never arrives.
 
+**`STYLE_ENGINE_TRUST_PROXY=1` is set because Render is a proxy.** Without it
+every visitor arrives wearing the proxy's address, so they share one rate-limit
+bucket and one busy person locks out everybody. It is in `render.yaml` already.
+Do not copy that setting to a server that is *not* behind a proxy — there it
+lets anyone reset their own limit by inventing a header.
+
 **Never let the server run without these set.** With no environment at all it
 boots and prints `billing: off (every feature open)` — which on a public host
 means every model call is free to the world and billed to your Anthropic key.

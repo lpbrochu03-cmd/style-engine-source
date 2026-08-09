@@ -45,6 +45,13 @@ services:
       # a payment account.
       - key: STYLE_ENGINE_WAITLIST
         value: "1"
+      # Render sits behind a proxy, so request.client.host is the proxy and
+      # every visitor on earth looks like the same caller — one person hitting
+      # a limit would rate-limit everybody. On, because this is a host where it
+      # is true. Never set it off a proxy: then anyone can reset their own limit
+      # by inventing an X-Forwarded-For.
+      - key: STYLE_ENGINE_TRUST_PROXY
+        value: "1"
       - key: PYTHON_VERSION
         value: "3.13.4"
 
