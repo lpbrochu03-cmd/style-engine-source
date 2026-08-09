@@ -254,5 +254,63 @@ check("history gone too", r.json() == [], r.text[:200])
 r = client.get("/profiles/latest", headers=BOB)
 check("the other caller's data survived", r.status_code == 200, r.text[:200])
 
+print("\nwhat one request is allowed to cost")
+# Rate limits cap how OFTEN someone calls. Nothing capped how BIG a call was,
+# and /profile is the free, public, unauthenticated one — the endpoint that is
+# exposed the second this is hosted. One request was enough to take the process
+# down with the machine's own memory.
+import io as _io                                            # noqa: E402
+import zipfile as _zipfile                                  # noqa: E402
+import ratelimit as _ratelimit                              # noqa: E402
+
+
+def _profile(files):
+    """One upload, with the rate-limit counter cleared first.
+
+    This suite runs /profile at 3/60s deliberately, and these checks are about
+    what a single request may cost — not how many are allowed. Without the
+    reset the later ones get a 429 and quietly stop testing the thing they
+    were written for.
+    """
+    _ratelimit.reset()
+    return client.post("/profile", files=files)
+
+
+def _zip(members, size_each):
+    buf = _io.BytesIO()
+    with _zipfile.ZipFile(buf, "w", _zipfile.ZIP_DEFLATED) as z:
+        for i in range(members):
+            z.writestr(f"doc-{i}.docx", b"\0" * size_each)
+    return buf.getvalue()
+
+
+bomb = _zip(1, 300 * 1024 * 1024)
+check("a 300MB zip bomb is refused",
+      _profile({"files": ("bomb.zip", bomb, "application/zip")}).status_code == 413,
+      f"it travels as {len(bomb)//1024}KB and unpacks to 300MB")
+check("and it was refused on size, not by accident of parsing",
+      len(bomb) < 2 * 1024 * 1024,
+      "if the zip itself were huge the upload cap would have caught it and "
+      "this test would prove nothing about the bomb")
+many = _zip(900, 1024)
+check("an archive of 900 documents is refused",
+      _profile({"files": ("many.zip", many, "application/zip")}).status_code == 413)
+big = b"\0" * (api.MAX_UPLOAD_BYTES + 1024)
+check("an upload over the byte cap is refused",
+      _profile({"files": ("huge.docx", big)}).status_code == 413)
+check("the cap is a real number, not None",
+      isinstance(api.MAX_UPLOAD_BYTES, int) and api.MAX_UPLOAD_BYTES > 0)
+
+# A file named .docx that isn't one used to raise straight out of python-docx,
+# which is a 500 where a 400 belongs — and on a folder upload it meant one bad
+# document cost you the other forty-nine.
+r = _profile({"files": ("notes.docx", b"not really a docx")})
+check("junk wearing a .docx name is refused cleanly, not with a crash",
+      r.status_code == 400, f"got {r.status_code}: {r.text[:120]}")
+mixed = _zip(2, 512)
+r = _profile({"files": ("mixed.zip", mixed, "application/zip")})
+check("and an archive of unreadable documents says so rather than exploding",
+      r.status_code == 400, f"got {r.status_code}: {r.text[:120]}")
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

@@ -59,6 +59,10 @@ DEFAULTS = {
     # A code short enough to read off a screen is short enough to guess, so
     # this is the tightest limit here.
     "promo": "8/hour",
+    # Only WRONG owner keys reach this counter — app.py checks the key first and
+    # counts the failures. So this is a guessing budget, not an editing budget:
+    # the owner can save all afternoon and never touch it.
+    "store_edit": "10/hour",
 }
 
 # All-callers ceilings, per endpoint. Roughly an order of magnitude above one
@@ -73,6 +77,7 @@ GLOBAL_DEFAULTS = {
     "login": "400/hour",
     "waitlist": "400/hour",
     "promo": "300/hour",
+    "store_edit": "60/hour",
 }
 
 # Bounds the memory a flood of distinct callers can occupy. Oldest-seen entries

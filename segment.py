@@ -208,7 +208,16 @@ def segment_paths(
     for path in sorted(paths):
         if owner and not path.stem.startswith(owner):
             continue
-        seg = segment_docx(path, owner=owner)
+        try:
+            seg = segment_docx(path, owner=owner)
+        except Exception:
+            # A file named .docx that isn't one — renamed, half-downloaded, or
+            # simply not what the sender thought. Skipping it is the behaviour
+            # a folder deserves: one unreadable document out of fifty should
+            # cost you that document, not the whole upload. The caller still
+            # gets "not enough of your own writing" if nothing survives, which
+            # is the honest answer at that point.
+            continue
         if seg.title in exclude or not seg.responses:
             continue
         docs.append(seg)

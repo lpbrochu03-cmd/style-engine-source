@@ -180,6 +180,44 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+# What an upload is allowed to cost this server. Generous against the real
+# case — a Drive export of a school year was 58 documents and a few MB — and
+# finite against everything else. Rate limits cap how OFTEN someone calls;
+# nothing here capped how BIG a call was, which is a different hole: one
+# request is enough to take the process down with the machine's own memory.
+MAX_UPLOAD_BYTES = 60 * 1024 * 1024        # everything in one request, together
+MAX_ZIP_MEMBERS = 500                      # documents inside one archive
+MAX_MEMBER_BYTES = 25 * 1024 * 1024        # one document, unzipped
+MAX_ZIP_BYTES = 150 * 1024 * 1024          # the whole archive, unzipped
+
+
+class TooBig(HTTPException):
+    """413, phrased for someone who just dragged in a folder that was too big."""
+
+    def __init__(self, what: str):
+        super().__init__(413, f"{what} That limit is about the size of the upload, not about you.")
+
+
+async def read_capped(upload: UploadFile, budget: int) -> bytes:
+    """Read an upload a megabyte at a time, stopping the moment it goes over.
+
+    `await upload.read()` with no argument is the version of this that reads
+    however much was sent before deciding whether that was reasonable — which
+    on a public endpoint means the caller chooses how much of your memory to
+    use. Reading to a budget makes the answer no before the damage.
+    """
+    chunks, total = [], 0
+    while True:
+        chunk = await upload.read(1 << 20)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > budget:
+            raise TooBig("That upload is larger than this server accepts.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def enforce(endpoint: str, request: Request, license_key: str | None, client_id: str | None) -> None:
     """Rate-limit one call, identified by the strongest token it carries.
 
@@ -275,14 +313,40 @@ async def profile(
     # computed — and on a server that never restarts, the alternative is a temp
     # directory that grows for a year.
     try:
+        budget = MAX_UPLOAD_BYTES
+        unzipped = 0
         for f in files:
-            data = await f.read()
+            data = await read_capped(f, budget)
+            budget -= len(data)
             name = Path(f.filename or "").name
             if name.lower().endswith(".zip"):
                 with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                    for member in archive.namelist():
-                        if member.lower().endswith(".docx") and ".." not in Path(member).parts:
-                            (tmp / Path(member).name).write_bytes(archive.read(member))
+                    # Traversal was already handled. What wasn't: a zip bomb.
+                    # A megabyte of well-chosen zeroes unpacks to gigabytes, and
+                    # the old loop read every member with no ceiling, straight
+                    # onto the disk of a server nobody is watching.
+                    members = [
+                        m for m in archive.infolist()
+                        if m.filename.lower().endswith(".docx")
+                        and ".." not in Path(m.filename).parts
+                    ]
+                    if len(members) > MAX_ZIP_MEMBERS:
+                        raise TooBig(f"That archive holds more than {MAX_ZIP_MEMBERS} documents.")
+                    # The header's own claim, checked first because it's free.
+                    if sum(m.file_size for m in members) > MAX_ZIP_BYTES:
+                        raise TooBig("That archive unpacks to more than this server accepts.")
+                    for member in members:
+                        # And then read to a ceiling anyway: file_size is a
+                        # number the archive says about itself, and a hostile
+                        # one is free to lie.
+                        with archive.open(member) as fh:
+                            payload = fh.read(MAX_MEMBER_BYTES + 1)
+                        if len(payload) > MAX_MEMBER_BYTES:
+                            raise TooBig("A document inside that archive is too large.")
+                        unzipped += len(payload)
+                        if unzipped > MAX_ZIP_BYTES:
+                            raise TooBig("That archive unpacks to more than this server accepts.")
+                        (tmp / Path(member.filename).name).write_bytes(payload)
             elif name.lower().endswith(".docx"):
                 (tmp / name).write_bytes(data)
 
@@ -1287,13 +1351,20 @@ def store_products(shelf: str = "main"):
     return {"shop": header, "products": products, "shelf": shelf}
 
 
-def _editor(key: str | None):
+def _editor(key: str | None, request: Request | None = None):
     """Every write below goes through here first.
 
     Two separate refusals on purpose. A server with no owner key set has no
     developer mode to be wrong about, and says so — that's a configuration
     answer, not a permission one. A server that has one and was handed the
     wrong key says only that the key is wrong.
+
+    Wrong keys are rate-limited; right ones are not. Counting every call would
+    mean an afternoon of real editing runs into the same wall a guesser does,
+    and a limit that punishes the owner is a limit the owner turns off.
+    compare_digest already closes the timing side, and 16 random characters
+    will not fall to a brute force — but the endpoint behind this writes files,
+    and "unguessable" plus "unlimited tries" is a worse pair than it sounds.
     """
     if not shopedit.enabled():
         raise HTTPException(
@@ -1301,6 +1372,8 @@ def _editor(key: str | None):
             "This server has no developer mode: STYLE_ENGINE_OWNER_KEY isn't set.",
         )
     if not shopedit.authorised(key):
+        if request is not None:
+            enforce("store_edit", request, None, None)
         raise HTTPException(403, "That isn't the owner key for this server.")
 
 
@@ -1324,7 +1397,7 @@ def store_edit_state(x_license_key: str = Header("")):
 @app.post("/store/edit/product")
 async def store_edit_product(request: Request, x_license_key: str = Header("")):
     """Add a product or change one. The id decides which."""
-    _editor(x_license_key)
+    _editor(x_license_key, request)
     try:
         body = await request.json()
     except ValueError:
@@ -1339,7 +1412,7 @@ async def store_edit_product(request: Request, x_license_key: str = Header("")):
 
 @app.post("/store/edit/delete")
 async def store_edit_delete(request: Request, x_license_key: str = Header("")):
-    _editor(x_license_key)
+    _editor(x_license_key, request)
     try:
         body = await request.json()
     except ValueError:
@@ -1354,7 +1427,7 @@ async def store_edit_delete(request: Request, x_license_key: str = Header("")):
 @app.post("/store/edit/shop")
 async def store_edit_shop(request: Request, x_license_key: str = Header("")):
     """Rename a shelf — the sign over the door, not the stock under it."""
-    _editor(x_license_key)
+    _editor(x_license_key, request)
     try:
         body = await request.json()
     except ValueError:
@@ -1373,13 +1446,17 @@ async def store_edit_shop(request: Request, x_license_key: str = Header("")):
 
 @app.post("/store/edit/image")
 async def store_edit_image(
+    request: Request,
     id: str = Form(""),
     file: UploadFile = File(...),
     x_license_key: str = Header(""),
 ):
     """Upload a picture for one product and put it on the shelf in one step."""
-    _editor(x_license_key)
-    blob = await file.read()
+    _editor(x_license_key, request)
+    # Capped on the way in rather than measured after arrival. save_picture
+    # checks the size too, but by then the whole thing is already in memory,
+    # which is the part that costs.
+    blob = await read_capped(file, shopedit.MAX_IMAGE_BYTES)
     try:
         name = shopedit.save_picture(id, file.filename or "", blob)
         product = shopedit.upsert({"id": id.strip().lower(), "image": name})
