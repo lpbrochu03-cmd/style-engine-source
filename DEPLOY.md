@@ -1,0 +1,88 @@
+# Putting the backend somewhere public
+
+The static half is already public and free: GitHub Pages serves the landing
+page, the app and the shop pages out of `style-engine-site`. What needs a
+server is everything that has to remember something or spend a key — the
+waiting list, accounts, the in-app Store, the back room, developer mode, and
+the model calls behind Compose, Draft Feedback and Test Prep.
+
+**Netlify cannot do this half.** Its functions run TypeScript, JavaScript and
+Go — not Python — and serverless has no long-lived process or persistent disk
+anyway, which is what four SQLite files need. Netlify is a fine home for the
+static folder, but that part is already handled.
+
+## Before you start
+
+An adult has to own the hosting account. Same reason Stripe needs one, and the
+disk below costs money, so a card is involved.
+
+## Render, in order
+
+1. **Get this repo onto GitHub.** It is not pushed anywhere yet. Do not push it
+   into `lpbrochu03-cmd/style-engine` — that repo is the *website*, and its
+   name is in the URL printed on the posters. Make a new one:
+   `style-engine-source`.
+
+2. **render.com → New → Blueprint → pick the repo.** `render.yaml` in this
+   folder describes the whole service, so there is no form to fill in from
+   memory.
+
+3. **Give it the four secrets** when it asks. They are marked `sync: false`, so
+   Render prompts rather than reading them from git:
+
+   | Variable | Where it comes from |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | the same key that is in `backend/.env` — rotate both together |
+   | `STYLE_ENGINE_OWNER_KEY` | `OWNER-KEY.txt` — this is what opens developer mode |
+   | `STRIPE_API_KEY` | leave blank until an adult's Stripe account exists |
+   | `RESEND_API_KEY` | leave blank until a sending domain is verified |
+
+   Leaving the last two blank is not a half-finished state. Billing stays off
+   and `STYLE_ENGINE_WAITLIST=1` answers in its place, which is what you want
+   until somebody can legally take money.
+
+4. **Wait for `/health`.** Render pings it. `{"ok": true}` with `model: true`
+   means the key arrived; `billing: false` is correct for now.
+
+5. **Point the site at it and rebuild the app:**
+
+   ```
+   cd style-engine
+   python build_share.py docs --api https://style-engine.onrender.com
+   copy docs\index.html ..\style-engine-site\app\index.html
+   cd ..\style-engine-site
+   git add app/index.html && git commit -m "Point the app at the backend" && git push
+   ```
+
+   Now the shared page has a waiting list, a Store tab and the back room.
+
+## The two settings that bite
+
+**`STYLE_ENGINE_ORIGINS` must be the exact origin of the site**, with no
+trailing slash: `https://lpbrochu03-cmd.github.io`. Get it wrong and the
+browser blocks every call before it leaves the page, and nothing in the server
+logs will mention it, because the request never arrives.
+
+**Never let the server run without these set.** With no environment at all it
+boots and prints `billing: off (every feature open)` — which on a public host
+means every model call is free to the world and billed to your Anthropic key.
+The banner is telling the truth; read it after every deploy.
+
+## Why the plan is not `free`
+
+Free instances sleep after inactivity and, more importantly, have no disk. The
+databases would be wiped on every restart: sign-in links, licenses, promo
+redemptions and the waiting list, all gone, silently. `render.yaml` asks for a
+1GB disk mounted at `/var/data` and points `STYLE_ENGINE_DATA_DIR` at it.
+
+## Still missing before real money
+
+- A Stripe account owned by an adult, with a legal name, DOB, tax ID and bank
+  account. The business-website field wants the GitHub Pages URL — it rejects a
+  `buy.stripe.com` link.
+- The Stripe CLI (`stripe listen`) for one honest end-to-end webhook test.
+- A Resend verified sending domain, after which
+  `STYLE_ENGINE_DEV_LINKS` comes out of the environment.
+
+Until then money arriving any other way is granted by hand with
+`backend/issue_key.py`.

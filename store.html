@@ -239,6 +239,19 @@
       <!-- Developer mode. Absent unless the server has an owner key AND this
            browser is holding it — see devInit(). Everything inside writes to
            store.json, so it is never merely hidden. -->
+      <!-- The way in, for the one person who owns the key. Shown only when the
+           URL says ?dev, so the room a stranger finds still has no locked door
+           in it inviting them to try keys — but the owner does not have to go
+           hunting for a paywall in the app just to unlock the shop editor. -->
+      <section class="dev" id="devUnlock" hidden>
+        <div class="dev-head"><h2>Developer mode</h2></div>
+        <div class="dev-sign">
+          <input id="devKey" type="password" placeholder="Paste the owner key" autocomplete="off" spellcheck="false">
+          <button class="btn primary" id="devUnlockGo">Unlock</button>
+        </div>
+        <p class="note" id="devUnlockNote">From OWNER-KEY.txt. It stays in this browser.</p>
+      </section>
+
       <section class="dev" id="dev" hidden>
         <div class="dev-head">
           <h2>Developer mode</h2>
@@ -470,7 +483,13 @@ async function devInit(){
   } catch (e) { return; }
   // Not unlocked is not an error worth shouting about: most people opening this
   // page are not the person who runs the server, and a locked panel they can
-  // see is an invitation to try keys.
+  // see is an invitation to try keys. Asking for it by URL is the exception —
+  // that is the owner, who otherwise has to go and trip a paywall in the app
+  // just to put a key in this browser.
+  if (state.enabled && !state.unlocked && new URLSearchParams(location.search).has("dev")) {
+    showUnlock();
+    return;
+  }
   if (!state.enabled || !state.unlocked) return;
   DEV = true;
   META = Object.assign(META, state);
@@ -480,6 +499,36 @@ async function devInit(){
   $("#devRenameShelf").addEventListener("click", renameShelf);
   await load();
   syncSign();
+}
+
+function showUnlock(){
+  const box = $("#devUnlock");
+  box.hidden = false;
+  const note = $("#devUnlockNote");
+  const tryKey = async () => {
+    const key = $("#devKey").value.trim();
+    if (!key) return;
+    // Checked against the server before it is kept, so a wrong key says so here
+    // rather than being stored and failing later at a save.
+    let state;
+    try {
+      const res = await fetch("/store/edit/state", { headers: { "X-License-Key": key } });
+      state = await res.json();
+    } catch (e) {
+      note.className = "note bad"; note.textContent = "Couldn't reach the server."; return;
+    }
+    if (!state.unlocked) {
+      note.className = "note bad";
+      note.textContent = "That isn't the owner key for this server.";
+      return;
+    }
+    try { localStorage.setItem(LICENSE_STORE, key); } catch (e) {}
+    box.hidden = true;
+    $("#devKey").value = "";
+    await devInit();
+  };
+  $("#devUnlockGo").addEventListener("click", tryKey);
+  $("#devKey").addEventListener("keydown", e => { if (e.key === "Enter") tryKey(); });
 }
 
 function renderShelfTabs(){

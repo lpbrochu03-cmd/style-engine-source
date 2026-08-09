@@ -1,0 +1,61 @@
+# Render reads this file and builds the service from it, so the settings live
+# in git instead of in a form somebody has to remember filling in.
+#
+#   1. Push this repo to GitHub.
+#   2. render.com -> New -> Blueprint -> pick the repo.
+#   3. Fill in the four secrets it asks for (they are marked sync:false below,
+#      which is Render's way of saying "ask, never store in git").
+#
+# The account has to belong to an adult. Same reason as Stripe.
+services:
+  - type: web
+    name: style-engine
+    runtime: python
+    plan: starter            # free instances sleep AND have no disk; see below
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    # Bound to 0.0.0.0 because the process has to answer the platform's proxy,
+    # not just itself, and to $PORT because Render picks the number.
+    startCommand: cd backend && uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+
+    # Four SQLite files live here: accounts, billing, promos, waitlist. Without
+    # a real disk they are written to the container's filesystem, which is
+    # replaced on every deploy and every restart — every sign-in link, license
+    # and waiting-list address would quietly vanish. This is the single reason
+    # the plan above is not `free`.
+    disk:
+      name: style-engine-data
+      mountPath: /var/data
+      sizeGB: 1
+
+    envVars:
+      - key: STYLE_ENGINE_DATA_DIR
+        value: /var/data
+      # The .env file is for a laptop. On a host the variables come from the
+      # platform, and loading a file that isn't there should not be attempted.
+      - key: STYLE_ENGINE_ENV_FILE
+        value: ""
+      # Without this, the browser blocks every call from the site before it
+      # leaves the page. It must be the exact origin, no trailing slash.
+      - key: STYLE_ENGINE_ORIGINS
+        value: https://lpbrochu03-cmd.github.io
+      # While there is no live Stripe: every paid feature asks for an email
+      # instead of quoting a price. Deliberate, and correct until an adult owns
+      # a payment account.
+      - key: STYLE_ENGINE_WAITLIST
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.13.4"
+
+      # --- asked at deploy time, never written down here ---
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: STYLE_ENGINE_OWNER_KEY
+        sync: false
+      # Leave both of these blank until an adult's Stripe account exists.
+      # Blank means billing stays off and the waiting list answers instead.
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
