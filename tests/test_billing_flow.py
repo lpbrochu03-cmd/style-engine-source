@@ -73,7 +73,20 @@ model_key(True)
 
 client = TestClient(api.app)
 SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
-ok, fail, skipped = 0, 0, 0
+ok, fail = 0, 0
+
+# Everything below asks a real Stripe sandbox real questions, so it needs a key
+# that only exists while billing is switched on. Before launch there isn't one —
+# waitlist mode answers in its place, deliberately — and without this guard the
+# suite ran anyway and died on `Price.retrieve(None)` with a stack trace, which
+# reads like a broken build the day before a deploy instead of the pre-launch
+# configuration working exactly as designed.
+if not billing.enabled():
+    print("\nSKIPPED - this suite needs a Stripe sandbox key, and billing is off.")
+    print("  That is the correct state until an adult owns a payment account;")
+    print("  the walls are held by waitlist mode, which tests/test_waitlist.py covers.")
+    print("  Put STRIPE_API_KEY in backend/.env to run this one.")
+    sys.exit(0)
 
 
 def check(label, cond, detail=""):

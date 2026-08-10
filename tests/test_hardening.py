@@ -187,7 +187,27 @@ check("key appears in the text part", "se_abc123" in text)
 check("key appears in the html part", "se_abc123" in html)
 check("plan appears when known", "monthly" in text and "monthly" in html)
 check("no send without an address", emailer.send_license("", "se_abc") is False)
+
+# Configured and working are different questions, and only the second one
+# explains why a visitor never got their link. Nothing here sends: the failure
+# is recorded directly, the same way _post records one.
+os.environ.pop("STYLE_ENGINE_FROM_EMAIL", None)
+check("the shared test sender is spotted", emailer.default_sender() is True)
+os.environ["STYLE_ENGINE_FROM_EMAIL"] = "Style Engine <hi@styleengine.app>"
+check("a real from-address is not", emailer.default_sender() is False)
+check("a keyed server that has sent nothing is 'untested'",
+      emailer.status()["state"] == "untested")
+emailer._record_failure("Resend rejected the send (403): domain is not verified")
+check("one rejection makes it 'failing'", emailer.status()["state"] == "failing")
+check("and keeps the reason where /health can read it",
+      "not verified" in emailer.status()["error"])
+emailer._LAST["sent"] += 1
+check("a success moves it to 'sending'", emailer.status()["state"] == "sending")
+os.environ.pop("STYLE_ENGINE_FROM_EMAIL", None)
 os.environ.pop("RESEND_API_KEY")
+check("with no key at all it reports off, whatever happened before",
+      emailer.status()["state"] == "off")
+check("and the shared-sender warning goes quiet too", emailer.default_sender() is False)
 
 # ------------------------------------------------------- profiles off the wire
 # A profile arrives as JSON from a page that may have measured it in the browser,

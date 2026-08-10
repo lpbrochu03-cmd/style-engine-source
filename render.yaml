@@ -19,11 +19,12 @@ services:
     startCommand: cd backend && uvicorn app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
 
-    # Four SQLite files live here: accounts, billing, promos, waitlist. Without
-    # a real disk they are written to the container's filesystem, which is
-    # replaced on every deploy and every restart — every sign-in link, license
-    # and waiting-list address would quietly vanish. This is the single reason
-    # the plan above is not `free`.
+    # Five SQLite files live here: accounts, billing, promos, waitlist, and
+    # profiles — the last one holds what visitors saved, so it is the one that
+    # grows with use. Without a real disk they are written to the container's
+    # filesystem, which is replaced on every deploy and every restart: every
+    # sign-in link, license, waiting-list address and saved profile would
+    # quietly vanish. This is the single reason the plan above is not `free`.
     disk:
       name: style-engine-data
       mountPath: /var/data
@@ -52,8 +53,10 @@ services:
       # by inventing an X-Forwarded-For.
       - key: STYLE_ENGINE_TRUST_PROXY
         value: "1"
+      # The exact interpreter the 400 tests were run against. A patch release is
+      # not a rounding error to a host: it installs precisely what is asked for.
       - key: PYTHON_VERSION
-        value: "3.13.4"
+        value: "3.13.14"
 
       # --- asked at deploy time, never written down here ---
       - key: ANTHROPIC_API_KEY
@@ -64,5 +67,13 @@ services:
       # Blank means billing stays off and the waiting list answers instead.
       - key: STRIPE_API_KEY
         sync: false
+      # Blank until a domain is verified at Resend — and when you fill it in,
+      # fill in the from-address below in the same sitting. A key on its own
+      # sends as Resend's shared onboarding@resend.dev, which Resend delivers
+      # only to your own account address: every visitor's sign-in link is then
+      # accepted and dropped, while the app tells them to check their inbox.
+      # The boot banner says so in as many words if this pair is half-set.
       - key: RESEND_API_KEY
+        sync: false
+      - key: STYLE_ENGINE_FROM_EMAIL
         sync: false

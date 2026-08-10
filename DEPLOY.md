@@ -36,13 +36,17 @@ disk below costs money, so a card is involved.
    | `STYLE_ENGINE_OWNER_KEY` | `OWNER-KEY.txt` — this is what opens developer mode |
    | `STRIPE_API_KEY` | leave blank until an adult's Stripe account exists |
    | `RESEND_API_KEY` | leave blank until a sending domain is verified |
+   | `STYLE_ENGINE_FROM_EMAIL` | leave blank, and fill it in the same day as the key above |
 
    Leaving the last two blank is not a half-finished state. Billing stays off
    and `STYLE_ENGINE_WAITLIST=1` answers in its place, which is what you want
    until somebody can legally take money.
 
 4. **Wait for `/health`.** Render pings it. `{"ok": true}` with `model: true`
-   means the key arrived; `billing: false` is correct for now.
+   means the key arrived; `billing: false` is correct for now, and
+   `email.state` should read `"off"` until Resend is set up. Once it is, that
+   field is where a silently broken mailer shows up: `"failing"` with the
+   reason in `email.error`, rather than nothing at all.
 
 5. **Point the site at it and rebuild the app:**
 
@@ -69,10 +73,22 @@ bucket and one busy person locks out everybody. It is in `render.yaml` already.
 Do not copy that setting to a server that is *not* behind a proxy — there it
 lets anyone reset their own limit by inventing a header.
 
-**Never let the server run without these set.** With no environment at all it
-boots and prints `billing: off (every feature open)` — which on a public host
-means every model call is free to the world and billed to your Anthropic key.
-The banner is telling the truth; read it after every deploy.
+**Never let the server run without these set.** Read the banner after every
+deploy — it prints one of three lines, and only the first two are safe:
+
+| What it prints | What it means |
+|---|---|
+| `billing: on` | Stripe is live and the walls are selling |
+| `billing: waitlist` | shut, asking for an email — **this is the correct one for now** |
+| `billing: OFF - EVERY PAID FEATURE IS OPEN TO ANYONE` | every model call is free to the world and billed to your Anthropic key |
+
+The third one means `STYLE_ENGINE_WAITLIST` did not arrive. `render.yaml` sets
+it, so it should not happen — but it is the one failure that costs money
+silently, which is why it shouts.
+
+Under either of the first two, a second line reports `owner unlock:`. If it says
+`off`, `STYLE_ENGINE_OWNER_KEY` was mistyped into Render's form and you are
+locked out of your own paid features.
 
 ## Why the plan is not `free`
 

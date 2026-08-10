@@ -62,6 +62,30 @@ check("billing is off", billing.enabled() is False)
 check("but waitlist mode is on", billing.waitlist_mode() is True)
 check("the config says so", client.get("/billing/config").json()["waitlist"] is True)
 
+print("\nwhat the operator is told at boot")
+# DEPLOY.md instructs him to read this banner after every deploy, so it has to
+# distinguish this mode — shut, safe — from billing being genuinely off. It once
+# printed the same "off (every feature open)" for both, which is a warning that
+# cries wolf on every correct deploy and is therefore ignored on the wrong one.
+def banner() -> str:
+    import contextlib, io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        api.print_startup_state()
+    return buf.getvalue()
+
+
+shut = banner()
+check("the banner names this mode", "billing: waitlist" in shut, shut)
+check("and does not claim the features are open",
+      "every feature open" not in shut.lower() and "OPEN TO ANYONE" not in shut, shut)
+check("it says how to let someone in", "issue_key" in shut, shut)
+check("with no owner key it warns he is locked out of his own paywall",
+      "owner unlock: off" in shut, shut)
+os.environ["STYLE_ENGINE_OWNER_KEY"] = "se_owner_" + "b" * 24
+check("and confirms the unlock once one is set", "owner unlock: on" in banner())
+os.environ.pop("STYLE_ENGINE_OWNER_KEY", None)
+
 print("\nwhat a visitor hits")
 r = client.post("/compose", headers=ME, json={"profile": {}, "intent": "x"})
 check("Compose is locked", r.status_code == 402, r.text[:160])
@@ -113,6 +137,11 @@ os.environ.pop("STYLE_ENGINE_WAITLIST", None)
 check("with no waitlist and no Stripe, the gates open again",
       client.post("/compose", headers={"X-Client-Id": "yet-another"},
                   json={"profile": {}, "intent": "x"}).status_code == MODEL_CALLED)
+wide_open = banner()
+check("and now the banner shouts, because this state costs money",
+      "OPEN TO ANYONE" in wide_open, wide_open)
+check("naming the switch that fixes it", "STYLE_ENGINE_WAITLIST=1" in wide_open, wide_open)
+check("the two states cannot be confused for each other", wide_open != shut)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

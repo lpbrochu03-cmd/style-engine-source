@@ -51,6 +51,43 @@ def enabled() -> bool:
     return bool(api_key())
 
 
+def default_sender() -> bool:
+    """Whether mail goes out as Resend's shared test address.
+
+    `onboarding@resend.dev` needs no verified domain, which is why it's the
+    fallback — but Resend only delivers it to the address that owns the API key.
+    Every other recipient is accepted by the API and dropped. On a laptop that's
+    invisible and harmless; on a public host it means every visitor's sign-in
+    link silently goes nowhere while the app tells them to check their inbox.
+    """
+    return enabled() and not os.environ.get("STYLE_ENGINE_FROM_EMAIL")
+
+
+# What became of the last send. A send happens in a background task, long after
+# the response promised "check your email", so its failure has nowhere to
+# surface — and on a host the console it prints to scrolls away. Kept here so
+# /health can answer the only question that matters: is mail actually leaving?
+_LAST: dict = {"tried": 0, "sent": 0, "failed": 0, "error": None}
+
+
+def _record_failure(why: str) -> bool:
+    """Remember why, and answer False the way every caller already expects."""
+    _LAST["failed"] += 1
+    _LAST["error"] = why[:200]
+    return False
+
+
+def status() -> dict:
+    """Mail, as observed rather than as configured."""
+    if not enabled():
+        return {"state": "off", **_LAST}
+    if _LAST["failed"] and not _LAST["sent"]:
+        return {"state": "failing", **_LAST}
+    if _LAST["sent"]:
+        return {"state": "sending", **_LAST}
+    return {"state": "untested", **_LAST}
+
+
 def _body(key: str, plan: str | None) -> tuple[str, str]:
     """Plain text and HTML of the same message. Both, always — a text part is
     what keeps a key-delivery email out of spam folders and readable in clients
@@ -164,6 +201,7 @@ def _post(body: dict, idempotency_id: str | None = None) -> bool:
     either a background task after a webhook was answered or a sign-in request
     that must not 500 because a mail provider is having a minute.
     """
+    _LAST["tried"] += 1
     payload = json.dumps(body).encode("utf-8")
     headers = {
         "Authorization": f"Bearer {api_key()}",
@@ -172,24 +210,30 @@ def _post(body: dict, idempotency_id: str | None = None) -> bool:
     if idempotency_id:
         headers["Idempotency-Key"] = idempotency_id[:256]
 
+    last = "no attempt was made"
     for attempt in (1, 2):
         request = urllib.request.Request(API_URL, data=payload, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as resp:
                 if 200 <= resp.status < 300:
+                    _LAST["sent"] += 1
+                    _LAST["error"] = None
                     return True
                 print(f"[email] Resend returned {resp.status}")
-                return False
+                return _record_failure(f"Resend returned {resp.status}")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:300]
             # 4xx other than rate limiting is a configuration problem — an
             # unverified sending domain, usually. Retrying can't fix it.
             if exc.code != 429 and exc.code < 500:
                 print(f"[email] Resend rejected the send ({exc.code}): {detail}")
-                return False
+                return _record_failure(f"Resend rejected the send ({exc.code}): {detail}")
+            last = f"Resend {exc.code}: {detail}"
             print(f"[email] Resend {exc.code}, attempt {attempt}: {detail}")
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last = f"couldn't reach Resend: {exc}"
             print(f"[email] couldn't reach Resend, attempt {attempt}: {exc}")
         if attempt == 1:
             time.sleep(2)
-    return False
+    print(f"[email] gave up after 2 attempts: {last}")
+    return _record_failure(last)

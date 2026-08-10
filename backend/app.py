@@ -1035,6 +1035,10 @@ def health():
         "billing": billing.enabled(),
         "owner_unlock": bool(billing.owner_key()),
         "license_email": emailer.enabled(),
+        # Configured is not the same as working. "failing" here is the answer to
+        # "why has nobody who asked for a sign-in link ever received one" — a
+        # question the console can't answer on a host, because it scrolls away.
+        "email": emailer.status(),
         "rate_limits": ratelimit.enabled(),
         "origins": ORIGINS,
     }
@@ -1205,13 +1209,39 @@ def print_startup_state() -> None:
     # UTF-8 print as a stray character, which makes a startup banner look broken.
     ready, why = model_ready()
     print("[style-engine] Compose / Draft Feedback:", "ready" if ready else f"OFF - {why}")
-    print("[style-engine] billing:", "on" if billing.enabled() else "off (every feature open)")
+    # Three states, not two. The middle one is what ships while there is no
+    # payment account, and it used to print as "off (every feature open)" — the
+    # same words as the wide-open state. That made the warning useless in the
+    # one case it exists for: a banner that can't tell safe from unsafe is worse
+    # than no banner, and DEPLOY.md tells him to read this after every deploy.
     if billing.enabled():
+        print("[style-engine] billing: on - the paid features are for sale")
+    elif billing.waitlist_mode():
+        print("[style-engine] billing: waitlist - paid features are shut and ask "
+              "for an email; nothing is for sale, grant access with issue_key.py")
+    else:
+        print("[style-engine] billing: OFF - EVERY PAID FEATURE IS OPEN TO ANYONE, "
+              "billed to this server's Claude key. Set STYLE_ENGINE_WAITLIST=1, or "
+              "real Stripe keys, before this is reachable from the internet.")
+    # The combination that looks configured and reaches nobody. Worth a line at
+    # boot because the app cheerfully says "check your email" either way, and
+    # the only other evidence is a rejection buried in the request log.
+    if emailer.default_sender():
+        print("[style-engine] email: sending as onboarding@resend.dev - Resend "
+              "delivers that ONLY to your own account address. Every other "
+              "sign-in link will be accepted and dropped. Verify a domain and "
+              "set STYLE_ENGINE_FROM_EMAIL before anyone else signs in.")
+    elif emailer.enabled():
+        print("[style-engine] email: sending as", emailer.sender())
+    # Shown whenever there is a wall at all, not only when it sells. On a host
+    # the owner key is typed into a web form, which is where a typo lands, and
+    # the symptom is being locked out of his own paid features with no clue why.
+    if billing.enabled() or billing.waitlist_mode():
         print("[style-engine] owner unlock:",
               "on - paste STYLE_ENGINE_OWNER_KEY into the app's license box"
               if billing.owner_key() else
-              "off - this server will charge you for your own features "
-              "(set STYLE_ENGINE_OWNER_KEY to unlock them)")
+              "off - you have no way past your own paywall "
+              "(set STYLE_ENGINE_OWNER_KEY to unlock it)")
 
 
 print_startup_state()
