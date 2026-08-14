@@ -195,6 +195,23 @@ check("the door doesn't open onto a 404",
 check("and goes to the backend when there is one",
       'const room = serverUrl("/store");' in wired)
 
+print("\nno backend, no requests")
+check("app-relative calls are answered in the page",
+      "} else if (window.STYLE_ENGINE_SHARE) {" in plain,
+      "without it, /billing/config /account /profiles/latest /snapshots are four "
+      "guaranteed 404s a visit, aimed at the host's root rather than this project")
+check("the answer is the 404 the host was giving anyway",
+      'new Response("", { status: 404, statusText: "no backend" })' in plain)
+check("only app-relative ones", 'input.startsWith("/")' in plain,
+      "a page that swallowed every fetch would swallow its own assets too")
+check("the short circuit stays out of a wired build",
+      "} else if (window.STYLE_ENGINE_SHARE) {" in wired
+      and 'window.STYLE_ENGINE_API = "https://api.example.com"' in wired,
+      "with --api the branch is present but unreachable; API_BASE wins")
+check("the flag is set before the shim reads it",
+      plain.index("window.STYLE_ENGINE_SHARE = true") < plain.index("const API_BASE ="),
+      "set after, and the shim sees undefined and lets all four requests fly")
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

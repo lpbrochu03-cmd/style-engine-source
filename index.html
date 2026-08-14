@@ -1336,6 +1336,21 @@ if (API_BASE) {
   const direct = window.fetch.bind(window);
   window.fetch = (input, init) =>
     direct(typeof input === "string" && input.startsWith("/") ? API_BASE + input : input, init);
+} else if (window.STYLE_ENGINE_SHARE) {
+  /* A shared build with no backend behind it. Every app-relative call is a
+     request that cannot succeed, and on a project site it doesn't even land on
+     this project — "/account" resolves to the *user* site's root, so four
+     requests a visit went to a stranger's 404 page. Answer them here instead:
+     the same 404 the host was returning, minus the trip. Nothing downstream
+     changes, because every one of these calls already had to survive a 404.
+
+     Guarded on the share flag, not on API_BASE alone: the copy he runs locally
+     also has no API_BASE, and there the app IS the server's own origin. */
+  const direct = window.fetch.bind(window);
+  window.fetch = (input, init) =>
+    typeof input === "string" && input.startsWith("/")
+      ? Promise.resolve(new Response("", { status: 404, statusText: "no backend" }))
+      : direct(input, init);
 }
 // For links, not fetches: /privacy, /terms and /store are pages the server
 // renders, so on a static host they exist only over at the backend.
