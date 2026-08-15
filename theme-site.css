@@ -1,0 +1,176 @@
+/* ===========================================================================
+   Style Engine — the site's base and controls.
+
+   theme.css declares values; this applies them. The split exists because
+   theme.css is inlined into the app too, and the app has its own control
+   language — 2px-radius bordered buttons, because it is an instrument you
+   read measurements off, not a page that is selling you something. A `.btn`
+   rule shared between the two would have made every button in the app a green
+   pill.
+
+   So this file is the site's half: the reset, the type defaults, and the
+   buttons, inputs and links that the landing page, the 404 and the three
+   generated pages all share. The app never sees it.
+
+   Read with theme.css. Every value below comes from there.
+   =========================================================================== */
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--ground);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:var(--t-base);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  /* Inter ships proportional figures by default. Every column of numbers on
+     this site is a measurement being read down the column, and proportional
+     digits make those columns ragged. */
+  font-variant-numeric:tabular-nums;
+}
+img,video{display:block;max-width:100%}
+a{color:inherit}
+
+/* Headings take the display face. Space Grotesk is narrower and more even in
+   colour than the fallback stack at these sizes, so the tracking is pulled in
+   rather than left to drift open. */
+h1,h2,h3,.display,.section-title{
+  font-family:var(--display);
+  letter-spacing:var(--track-tight);
+  text-wrap:balance;
+}
+
+/* One focus ring for the whole site. An instant hard outline on a near-black
+   page reads as a glitch; letting the offset settle over 150ms reads as an
+   answer. Never removed — this is the only way some people navigate. */
+:focus-visible{
+  outline:2.5px solid var(--accent);
+  outline-offset:3px;
+  border-radius:2px;
+  transition:outline-offset var(--dur-1) var(--ease-out);
+}
+
+/* ---------------------------------------------------------------------------
+   Controls.
+
+   Three states matter — hover, press, focus — and they have to be tellable
+   apart without relying on colour, so each one changes shape as well as
+   light: hover lifts and glows, press returns and compresses a little past
+   its resting size, focus rings.
+
+   Only transform, filter and box-shadow are animated. All three are
+   compositor properties, so no number of these on screen can trigger a layout
+   pass.
+--------------------------------------------------------------------------- */
+.btn,.cta,.topnav-try,.bar-try{
+  display:inline-flex;align-items:center;justify-content:center;gap:.6em;
+  font-family:var(--sans);font-weight:650;
+  border:0;border-radius:var(--radius-pill);
+  background:var(--accent);color:var(--on-accent);
+  text-decoration:none;cursor:pointer;
+  transition:transform var(--dur-1) var(--ease-out),
+             box-shadow var(--dur-2) var(--ease-out),
+             filter var(--dur-2) var(--ease-out);
+}
+.btn:hover,.cta:hover,.topnav-try:hover,.bar-try:hover{
+  /* Brightened rather than swapped for a second hard-coded green: filter
+     follows --accent through all five palettes, so the hover state can never
+     be a colour belonging to a palette the reader is not using. The old
+     #8ad4a5 stayed sage-green in every one of them. */
+  filter:brightness(1.08);
+  transform:translateY(-2px);
+  box-shadow:var(--glow);
+}
+.btn:active,.cta:active,.topnav-try:active,.bar-try:active{
+  transform:translateY(0) scale(.985);
+}
+.btn[disabled],.btn[aria-disabled="true"]{
+  opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;filter:none;
+}
+
+/* The quiet button: same geometry, no fill. For where a page offers a second
+   action and filling both would leave neither reading as the answer. */
+.btn-ghost{
+  background:transparent;color:var(--ink-2);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.btn-ghost:hover{
+  background:var(--surface);color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--ink-3);filter:none;
+}
+
+/* Inputs. The border is the resting state and a ring of light is the focused
+   one, so focusing changes brightness rather than thickness — a border that
+   grows on focus shifts every pixel next to it. */
+input,textarea,select{
+  font:inherit;color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  padding:.62em .8em;
+  transition:border-color var(--dur-2) var(--ease-out),
+             box-shadow var(--dur-2) var(--ease-out),
+             background var(--dur-2) var(--ease-out);
+}
+input::placeholder,textarea::placeholder{color:var(--ink-3);opacity:1}
+input:hover,textarea:hover,select:hover{border-color:var(--ink-3)}
+input:focus,textarea:focus,select:focus{
+  outline:none;
+  border-color:var(--accent);
+  background:var(--surface-2);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Links in running text. The underline is always drawn — one that only
+   appears on hover is invisible to everyone not hovering, which includes
+   everyone on a phone — and what changes is its weight. */
+a.link,.prose a{
+  color:var(--accent);text-decoration:none;
+  border-bottom:1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  transition:border-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out);
+}
+a.link:hover,.prose a:hover{border-bottom-color:currentColor}
+
+/* The travelling-bar loading state, for anything that has to wait. */
+.is-loading{position:relative;overflow:hidden}
+.is-loading::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,
+             color-mix(in srgb,var(--accent) 22%,transparent),transparent);
+  width:40%;animation:se-sweep 1.15s var(--ease-in-out) infinite;
+  pointer-events:none;
+}
+
+/* ---------------------------------------------------------------------------
+   Entrances. One gesture for the whole site: content rises a little and
+   arrives.
+
+   Gated behind .js, which a script in the head sets. Hiding content by
+   default in plain CSS means that if that script never runs — blocked,
+   errored, an old browser — the page is a blank rectangle. The animation is a
+   nicety; the words are the point, and the words survive without it.
+--------------------------------------------------------------------------- */
+.js .reveal{
+  opacity:0;transform:translate3d(0,14px,0);
+  transition:opacity var(--dur-4) var(--ease-out),transform var(--dur-4) var(--ease-out);
+}
+.js .reveal.is-visible{opacity:1;transform:none}
+
+/* ---------------------------------------------------------------------------
+   Someone who has asked their system for less motion gets none of it. Last in
+   the file so it beats everything above without needing !important on each
+   individual property.
+
+   Durations go to ~0 rather than `animation:none`, so anything that waits on a
+   transitionend or animationend still fires and nothing gets stuck half-shown.
+--------------------------------------------------------------------------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
+  .js .reveal{opacity:1;transform:none}
+}
