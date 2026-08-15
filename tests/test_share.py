@@ -174,6 +174,40 @@ check("the promise is narrowed, not deleted",
 check("and the paragraph it edits is findable",
       source.count('id="heroPromise"') == 1)
 
+print("\nthe .zip the dropzone has always invited")
+# The counterpart to the rule above. Since a stranger's files never go to the
+# server, everything the dropzone offers them has to be readable *here* — and a
+# .zip was not. It reached file.text(), which decodes zip bytes as UTF-8 without
+# throwing, so an export came back as binary noise and got measured as writing.
+check("the dropzone still offers a whole Drive/Takeout export",
+      ".zip" in plain and "Drive/Takeout" in plain)
+check("and the shared build carries a reader that can open one",
+      "async function readZipArchive(file)" in plain)
+check("a .zip is routed to it rather than read as text",
+      '} else if (lower.endsWith(".zip")){' in plain,
+      "file.text() on a zip returns mojibake and no error")
+check("only files with text in them are measured",
+      'if (ext!=="docx" && ext!=="txt" && ext!=="md") continue;' in plain,
+      "a real export is full of pdfs and photos")
+check("one unreadable member doesn't lose the rest",
+      "cost the other fifty" in plain)
+check("each document in the archive stays its own document",
+      "members.forEach(m => texts.push(m.text));" in plain,
+      "the phrases panel counts documents, so a merged blob would lie")
+check("an archive with no writing in it says why",
+      "Nothing readable in ${esc(file.name)}" in plain)
+check("and the catch-all no longer overwrites that reason",
+      'if (!explained) fail("Couldn\'t read any text from that.' in plain)
+check("a filename is escaped before it reaches the error box",
+      "esc(file.name)" in plain and "${file.name}" not in plain,
+      "the box is set with innerHTML")
+
+print("\nnothing tells a stranger to go and run Python")
+# They have a browser tab and nothing else. Naming a script they don't have is
+# a dead end dressed up as help.
+for dead_end in ("ingest.py", "profile_builder.py"):
+    check(f"no instruction to run {dead_end}", dead_end not in plain)
+
 print("\nthe file says what encoding it is")
 check("charset is declared, not guessed",
       '<meta charset="utf-8">' in plain,
