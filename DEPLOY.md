@@ -11,6 +11,20 @@ Go — not Python — and serverless has no long-lived process or persistent dis
 anyway, which is what four SQLite files need. Netlify is a fine home for the
 static folder, but that part is already handled.
 
+## First: you can sell without any of this
+
+A server is for *automatic*. Money does not need one. `/pricing/` will print
+pay-by-hand instructions the moment `store.json` carries a `pay` block and a
+product reads `status: "manual"` — someone sends the money, you run
+`backend/issue_key.py`, they get a key. No processor, no deploy, no $7 a month.
+The one requirement is that the handle belongs to an adult, because every
+payment app is 18+ and business payments through a personal account are against
+their terms even for grown-ups (a Venmo **business profile** is the compliant
+version, and it is free to create).
+
+Do that first. Come back here when the volume makes issuing keys by hand
+annoying — that is a good problem and it is the correct trigger for this page.
+
 ## Before you start
 
 An adult has to own the hosting account. Same reason Stripe needs one, and the
@@ -18,10 +32,10 @@ disk below costs money, so a card is involved.
 
 ## Render, in order
 
-1. **Get this repo onto GitHub.** It is not pushed anywhere yet. Do not push it
-   into `lpbrochu03-cmd/style-engine` — that repo is the *website*, and its
-   name is in the URL printed on the posters. Make a new one:
-   `style-engine-source`.
+1. ~~Get this repo onto GitHub.~~ **Done 2026-08-13** —
+   `github.com/lpbrochu03-cmd/style-engine-source`, which is what Render's
+   Blueprint step wants. (`lpbrochu03-cmd/style-engine` is the *website* repo;
+   its name is the URL printed on the posters. Don't aim Render at it.)
 
 2. **render.com → New → Blueprint → pick the repo.** `render.yaml` in this
    folder describes the whole service, so there is no form to fill in from
@@ -52,11 +66,14 @@ disk below costs money, so a card is involved.
 
    ```
    cd style-engine
-   python build_share.py docs --api https://style-engine.onrender.com
-   copy docs\index.html ..\style-engine-site\app\index.html
+   python build_share.py ..\style-engine-site\app --api https://style-engine.onrender.com
    cd ..\style-engine-site
    git add app/index.html && git commit -m "Point the app at the backend" && git push
    ```
+
+   Build straight into the site's `app` folder — there is no `docs` step any
+   more, and the copy that used to sit between the two is how the live app
+   ended up older than the source it was built from.
 
    Now the shared page has a waiting list, a Store tab and the back room.
 
