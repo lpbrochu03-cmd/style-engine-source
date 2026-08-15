@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style Engine — ad cards</title>
+<!--
+  The ad set, drawn rather than generated.
+
+  Higgsfield made the two 9:16 posters and the 4s clip, and it is good at a
+  photograph. It is bad at words: anything longer than a headline comes back as
+  legible-looking gibberish, and there are 2 credits left on the free plan
+  anyway - one image, no video. Everything here is HTML, so the type is real
+  type, it costs nothing, and it can be re-rendered after any copy change.
+
+  Every number on these cards is real. The bars are the six sentences of the
+  landing page's own specimen paragraph, measured by features.analyse():
+  lengths 7, 8, 12, 17, 14, 11 - mean 11.5, longest 17 (the amber one),
+  burstiness 0.28, MTLD 64. Nothing here is a mockup number, because the whole
+  product is a promise not to make numbers up.
+
+  Re-render: serve this folder over http and screenshot each #id at its own
+  size. file:// will not do - the renderer refuses it.
+-->
+<style>
+  :root{
+    --ground:#14160f; --surface:#1c1e16; --surface-2:#24271c;
+    --ink:#ecefe0; --ink-2:#b4b8a4; --ink-3:#7f8472;
+    --line:#2f3325; --accent:#74c491; --amber:#d2a54c;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0a0b07;font-family:var(--sans);padding:40px;display:flex;
+       flex-direction:column;gap:40px;align-items:flex-start}
+  .card{background:var(--ground);color:var(--ink);position:relative;overflow:hidden;
+        display:flex;flex-direction:column}
+  /* The amber hairline is the one piece of furniture every surface shares:
+     the landing page's rule, the poster's underline, and now these. */
+  .card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;
+               background:linear-gradient(90deg,var(--amber),transparent 62%)}
+  .label{font-family:var(--mono);text-transform:uppercase;letter-spacing:.16em;
+         color:var(--ink-3)}
+  .mean{font-family:var(--mono);color:var(--accent)}
+  .mean b{font-weight:700;letter-spacing:-.02em}
+  .bars{display:flex;align-items:flex-end}
+  .bar{flex:1;background:linear-gradient(to top,var(--accent),#9ad9ae);
+       border-radius:3px 3px 0 0}
+  .bar.longest{background:linear-gradient(to top,var(--amber),#e6c47f)}
+  .nums{display:flex}
+  .nums span{flex:1;text-align:center;font-family:var(--mono);color:var(--ink-3)}
+  .url{font-family:var(--mono);color:var(--ink-2)}
+  .wordmark{font-family:var(--mono);letter-spacing:.2em;text-transform:uppercase;
+            color:var(--ink-3)}
+  h1{font-weight:700;letter-spacing:-.028em;line-height:.98}
+  .sub{color:var(--ink-2)}
+
+  /* ---- 1200x630 — the link preview. The one ad that runs every time he
+     pastes the URL anywhere, and until now it was a 9:16 poster centre-cropped
+     to a band of blank paper with the headline sliced off. Built to read at
+     thumbnail size: six words, one chart, the URL. ---- */
+  #og{width:1200px;height:630px;flex-direction:row;align-items:stretch}
+  #og .left{flex:1;padding:64px 0 64px 68px;display:flex;flex-direction:column;
+            justify-content:space-between}
+  /* Two lines, not four: at 630px tall the headline has to break where the
+     sense breaks, and "See how you / actually write." is the break the poster
+     already uses. Sized by the measure, not by eye - 13ch is what holds it. */
+  #og h1{font-size:70px;max-width:13ch}
+  #og .sub{font-size:22px;line-height:1.45;margin-top:24px;max-width:34ch}
+  /* The rule is what turns the gap under the copy into a margin instead of an
+     accident - without it the URL reads as a line that fell off the paragraph. */
+  /* --line is tuned for a screen you read at arm's length; at link-preview
+     thumbnail size it disappears entirely, so this rule is lifted a stop. */
+  /* The rule is sized to the URL, not to the column: the left column runs flush
+     to the chart at x=770, so a full-width rule would collide with it. nowrap
+     because 34ch of a monospace face is narrower than this URL. */
+  #og .url{font-size:19px;padding-top:20px;border-top:1px solid rgba(236,239,224,.15);
+           align-self:flex-start;white-space:nowrap;padding-right:56px}
+  #og .right{width:430px;padding:64px 68px 64px 40px;display:flex;
+             flex-direction:column;justify-content:center;gap:14px}
+  #og .rhead{display:flex;justify-content:space-between;align-items:baseline}
+  #og .label{font-size:13px}
+  #og .mean{font-size:19px} #og .mean b{font-size:29px}
+  #og .bars{height:186px;gap:9px} #og .nums{gap:9px;margin-top:11px}
+  #og .nums span{font-size:13px}
+  #og .foot{font-size:14px;color:var(--ink-3);line-height:1.5;margin-top:6px}
+
+  /* ---- 1080x1920 — TikTok, Reels, Stories. Type large enough to read on a
+     phone held at arm's length, and everything inside a safe area, because
+     these apps draw their own furniture on top of the video:
+       right  ~180px  the like / comment / share rail
+       bottom ~300px  the caption and @handle
+       top    ~180px  Stories' profile row and progress bars
+     The old padding (120 / 88 / 150) put the stat values under the rail and
+     the URL under the caption — the two things a viewer most needs to read.
+     Padded past each by a margin, so a card is safe on all three apps. ---- */
+  .story{width:1080px;height:1920px;padding:200px 200px 340px 88px}
+  .story h1{font-size:132px}
+  .story .sub{font-size:38px;line-height:1.46}
+  .story .url{font-size:30px}
+  .story .wordmark{font-size:26px}
+
+  /* Measured, not eyeballed: at the old sizes the stack ran 1546px into a
+     1380px safe area, which is what pushed the URL back under the caption.
+     These four trims take it to ~1322 and leave the spacer real slack. */
+  #story .bars{height:210px;gap:16px;margin-top:26px}
+  #story .nums{gap:16px;margin-top:16px}
+  #story .nums span{font-size:24px}
+  #story .rhead{display:flex;justify-content:space-between;align-items:baseline;
+                margin-bottom:8px}
+  #story .label{font-size:22px} #story .mean{font-size:34px} #story .mean b{font-size:52px}
+  #story .stats{margin-top:40px;border-top:1px solid var(--line)}
+  #story .stat{display:flex;justify-content:space-between;align-items:baseline;
+               padding:18px 0;border-bottom:1px solid var(--line)}
+  #story .stat .k{font-family:var(--mono);font-size:23px;letter-spacing:.13em;
+                  text-transform:uppercase;color:var(--ink-3)}
+  #story .stat .v{font-family:var(--mono);font-size:40px;color:var(--ink)}
+
+  /* ---- the privacy card. The claim nothing else in the category can make,
+     so it gets a whole ad and no picture to argue with. ---- */
+  #private{justify-content:space-between}
+  #private h1{font-size:118px}
+  #private .list{margin-top:80px;border-top:1px solid var(--line)}
+  #private .row{display:flex;align-items:baseline;gap:28px;padding:34px 0;
+                border-bottom:1px solid var(--line)}
+  #private .tick{font-family:var(--mono);font-size:34px;color:var(--accent);width:46px}
+  #private .row div{font-size:40px;color:var(--ink-2)}
+  #private .note{font-size:30px;color:var(--ink-3);line-height:1.5;margin-top:56px}
+
+  /* ---- 1080x1080 — feed. ---- */
+  #square{width:1080px;height:1080px;padding:88px 84px 104px;justify-content:space-between}
+  #square h1{font-size:104px}
+  #square .bars{height:210px;gap:13px;margin-top:44px}
+  #square .nums{gap:13px;margin-top:13px} #square .nums span{font-size:21px}
+  #square .rhead{display:flex;justify-content:space-between;align-items:baseline}
+  #square .label{font-size:20px} #square .mean{font-size:30px} #square .mean b{font-size:44px}
+  #square .url{font-size:27px} #square .wordmark{font-size:23px}
+  .spacer{flex:1}
+  .footrow{display:flex;justify-content:space-between;align-items:baseline;gap:20px}
+
+  /* ---- exact-size render mode ----
+     An element screenshot goes through this machine's 125% display scaling and
+     comes back 1199px wide, one pixel short of the 1200x630 every scraper
+     documents. So each card can be rendered alone against a viewport sized to
+     it: cards.html?only=og with the window at 1200x630, and shoot the page
+     rather than the element. Nothing here affects how the cards look. ---- */
+  body.only{padding:0;gap:0;display:block}
+  body.only .card{display:none}
+  body.only .card.shown{display:flex}
+</style>
+</head>
+<body>
+
+<!-- ============================ 1200 x 630 ============================ -->
+<div class="card" id="og">
+  <div class="left">
+    <div>
+      <div class="wordmark" style="font-size:15px;margin-bottom:30px">Style Engine</div>
+      <h1>See how you actually write.</h1>
+      <p class="sub">Drop in your schoolwork and it measures your writing back to
+        you. Nothing is generated. Nothing is sent anywhere.</p>
+    </div>
+    <div class="url">lpbrochu03-cmd.github.io/style-engine</div>
+  </div>
+  <div class="right">
+    <div class="rhead">
+      <span class="label">Words per sentence</span>
+      <span class="mean"><b>11.5</b> avg</span>
+    </div>
+    <div class="bars">
+      <div class="bar" style="height:41%"></div>
+      <div class="bar" style="height:47%"></div>
+      <div class="bar" style="height:71%"></div>
+      <div class="bar longest" style="height:100%"></div>
+      <div class="bar" style="height:82%"></div>
+      <div class="bar" style="height:65%"></div>
+    </div>
+    <div class="nums"><span>7</span><span>8</span><span>12</span><span>17</span><span>14</span><span>11</span></div>
+    <p class="foot">Six sentences of this page, measured.<br>Not a sample — these ones.</p>
+  </div>
+</div>
+
+<!-- ============================ 1080 x 1920 ============================ -->
+<div class="card story" id="story">
+  <div class="wordmark" style="margin-bottom:40px">Style Engine</div>
+  <h1>See how you<br>actually<br>write.</h1>
+  <p class="sub" style="margin-top:34px">Every sentence you write has a length.<br>
+    Most people never find out what theirs is.</p>
+
+  <div style="margin-top:52px">
+    <div class="rhead">
+      <span class="label">Words per sentence</span>
+      <span class="mean"><b>11.5</b> avg</span>
+    </div>
+    <div class="bars">
+      <div class="bar" style="height:41%"></div>
+      <div class="bar" style="height:47%"></div>
+      <div class="bar" style="height:71%"></div>
+      <div class="bar longest" style="height:100%"></div>
+      <div class="bar" style="height:82%"></div>
+      <div class="bar" style="height:65%"></div>
+    </div>
+    <div class="nums"><span>7</span><span>8</span><span>12</span><span>17</span><span>14</span><span>11</span></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="k">Burstiness</span><span class="v">0.28</span></div>
+    <div class="stat"><span class="k">Lexical range</span><span class="v">64</span></div>
+    <div class="stat"><span class="k">Longest sentence</span><span class="v">17</span></div>
+  </div>
+
+  <div class="spacer"></div>
+  <div class="url">lpbrochu03-cmd.github.io/style-engine</div>
+</div>
+
+<!-- ============================ 1080 x 1920 ============================ -->
+<div class="card story" id="private">
+  <div>
+    <div class="wordmark" style="margin-bottom:56px">Style Engine</div>
+    <h1>Your writing<br>never leaves<br>the tab.</h1>
+    <div class="list">
+      <div class="row"><span class="tick">—</span><div>No account</div></div>
+      <div class="row"><span class="tick">—</span><div>No upload</div></div>
+      <div class="row"><span class="tick">—</span><div>No analytics</div></div>
+      <div class="row"><span class="tick">—</span><div>One HTML file</div></div>
+    </div>
+    <p class="note">The measuring happens in your own browser.<br>
+      Close the tab and there is nothing left to delete.</p>
+  </div>
+  <div class="url">lpbrochu03-cmd.github.io/style-engine</div>
+</div>
+
+<!-- ============================ 1080 x 1080 ============================ -->
+<div class="card" id="square">
+  <div>
+    <div class="wordmark" style="margin-bottom:40px">Style Engine</div>
+    <h1>See how you<br>actually write.</h1>
+    <div style="margin-top:56px">
+      <div class="rhead">
+        <span class="label">Words per sentence</span>
+        <span class="mean"><b>11.5</b> avg</span>
+      </div>
+      <div class="bars">
+        <div class="bar" style="height:41%"></div>
+        <div class="bar" style="height:47%"></div>
+        <div class="bar" style="height:71%"></div>
+        <div class="bar longest" style="height:100%"></div>
+        <div class="bar" style="height:82%"></div>
+        <div class="bar" style="height:65%"></div>
+      </div>
+      <div class="nums"><span>7</span><span>8</span><span>12</span><span>17</span><span>14</span><span>11</span></div>
+    </div>
+  </div>
+  <div class="footrow">
+    <span class="url">lpbrochu03-cmd.github.io/style-engine</span>
+    <span class="wordmark">Free</span>
+  </div>
+</div>
+
+<script>
+  // ?only=<card id> isolates one card for an exact-size render. See the
+  // "exact-size render mode" note in the stylesheet for why this exists.
+  const only = new URLSearchParams(location.search).get('only');
+  const card = only && document.getElementById(only);
+  if (card) { document.body.classList.add('only'); card.classList.add('shown'); }
+</script>
+</body>
+</html>
