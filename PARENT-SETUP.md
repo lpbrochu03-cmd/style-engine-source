@@ -4,6 +4,12 @@ Luke built a writing tool that people can subscribe to. The software is
 finished and working. The one thing a 15-year-old cannot legally do is receive
 the money, so I need one adult to own the payment account.
 
+**It's already on the internet — look at it before you read the rest:**
+**https://lpbrochu03-cmd.github.io/style-engine/**
+Drop in a school document and it shows you how you write. That part is free,
+public, and takes nothing from anybody: the measuring happens inside your own
+browser tab, and on the public copy a document you drop is never uploaded.
+
 **Time: about 20 minutes, plus a few days of waiting for Stripe to verify.
 Cost to open: nothing.**
 
@@ -77,9 +83,34 @@ I'd rather you hear both of those from me now than find out later.
 
 ---
 
+## The second thing, and it's smaller
+
+Stripe is the money. There's one other account, and it's the *server* — right
+now the public page runs entirely inside the visitor's browser, which is why it
+costs nothing and why nobody has to trust me with their writing. But three
+things can't work that way: saving an account, emailing someone a sign-in link,
+and taking a payment. Those need a computer of mine that's always on.
+
+- The service I've set up for is **Render**, and the configuration is already
+  written and rehearsed (`render.yaml`) — it's not a project, it's a signup.
+- **It costs about $7 a month**, plus a little for the 1GB of storage. The free
+  tier can't do it: free instances fall asleep and have no permanent storage, so
+  every account and email address would quietly disappear.
+- It needs an adult's account for the same reason Stripe does — terms of service
+  say 18+.
+
+My honest advice: **do Stripe first and leave the server alone.** Nothing is
+lost by waiting. The public page works without it, I can sell the first few
+people by hand, and there's no sense paying $7 a month for a server before
+anyone has asked to buy anything.
+
 ## What I've already done
 
-- The software is finished and tested — 270 automated tests, all passing.
+- The software is finished and tested — **384 automated tests, all passing**
+  (checked 15 August 2026).
+- The site has been live since 7 August, and the source code is public at
+  github.com/lpbrochu03-cmd/style-engine-source — anyone, including you, can
+  read every line of it.
 - Payments are fully built and working in Stripe's **test mode**, so switching
   to live is pasting in keys, not writing code.
 - The privacy page and the terms are written, not planned.
@@ -89,5 +120,5 @@ I'd rather you hear both of those from me now than find out later.
 - I can sell to the first few people **without any of this**, by hand. This
   account is what makes it automatic, not what makes it possible.
 
-Ask me to show you the app running. It takes two minutes and it'll make more
-sense than this page.
+Open the link at the top on your phone. It takes two minutes and it'll make
+more sense than this page.
