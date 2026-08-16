@@ -1,0 +1,1168 @@
+/* ===========================================================================
+   Style Engine — the application's own look.
+
+   theme.css holds the values (palette, faces, scale, motion) and is shared
+   with the marketing site. This file is the app's half: its shell, its rail,
+   its panels and every control inside them. The site never sees it, which is
+   why the two can look like different objects made by the same hand.
+
+   Inlined into index.html by `python sync_theme.py`, between the
+   @theme-app markers. Edit here, never there.
+   =========================================================================== */
+
+
+  /* ============ depth ============
+
+     The palette gives three surfaces — ground, surface, surface-2 — which is
+     enough for a page of text and not enough for a panel with instruments
+     mounted in it. These four derive from the live --ground, so they follow
+     every palette and both themes rather than pinning this file to sage dark.
+
+     The model is a physical one, and it is worth stating because it decides
+     where every one of them goes. --chassis is the case the instrument is
+     built into: it sits *behind* everything and is the darkest thing on
+     screen. --glass is the lit face you read through. --well is a recess —
+     anything you type into is cut into the surface, not laid on top of it.
+     --raised is the one thing that comes toward you, and almost nothing does.
+
+     color-mix against black rather than fixed hexes so a light theme inverts
+     correctly: mixing #14160f 92% with black gives a darker olive, and mixing
+     #e7e8e0 92% with black gives a slightly shaded paper. Same rule, both
+     directions. */
+  :root {
+    --chassis:  color-mix(in srgb, var(--ground) 82%, #000);
+    --glass:    var(--ground);
+    --well:     color-mix(in srgb, var(--ground) 88%, #000);
+    --raised:   color-mix(in srgb, var(--ground) 92%, #fff);
+
+    /* A hairline of light along the top edge of anything raised, and its
+       shadow underneath. This is what replaces borders as the way an element
+       reads as sitting above the one behind it — at near-black grounds a
+       lighter fill is only a few points away and reads as a stain. */
+    --lip:      inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+    --lip-hard: inset 0 1px 0 color-mix(in srgb, #fff 11%, transparent);
+    --sunk:     inset 0 1px 3px rgba(0,0,0,.55), inset 0 0 0 1px color-mix(in srgb, #000 25%, transparent);
+
+    /* The rail's lit edge. A plain 1px border read as a seam between two
+       nearly identical darks; a gradient that fades out top and bottom reads
+       as the edge of a panel catching the light. */
+    --edge: linear-gradient(180deg,
+              transparent,
+              color-mix(in srgb, var(--accent) 22%, transparent) 12%,
+              var(--line) 45%,
+              var(--line) 70%,
+              transparent);
+
+    /* Channel numbering and other instrument furniture. */
+    --tick: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  }
+
+  * { box-sizing: border-box; }
+  /* The `hidden` attribute only sets display:none through the UA stylesheet, so
+     any explicit display rule beats it — .nav is display:flex, which quietly
+     un-hid every element hidden this way. */
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--chassis); color: var(--ink);
+    /* --sans is Inter now, from theme.css, with the old stack still behind it
+       as the fallback. This is the only face that changed here: the type rule
+       below is about mono versus serif and is untouched by which sans carries
+       the running UI text. */
+    font-family: var(--sans);
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    /* Every figure on this page is a measurement read down a column. */
+    font-variant-numeric: tabular-nums;
+  }
+  /* ============ the type rule ============
+
+     One rule, and it's the whole design: **the instrument speaks in monospace,
+     the writer's own words appear in serif.** Every heading, label, number and
+     button on this page is the machine talking about measurements, so all of it
+     is mono. The serif face is reserved — a sample sentence, a draft, a
+     generated message. It marks human text, and it never appears anywhere else.
+
+     This started the other way round, with serif headlines on a cream ground,
+     which is the house style of every AI-generated page on the internet right
+     now. Inverting it costs nothing and means something: you can tell at a
+     glance which words on screen are yours. */
+  h1, h2, h3, h4 {
+    font-family: var(--mono);
+    font-weight: 500; text-wrap: balance; margin: 0; letter-spacing: -.02em;
+  }
+  /* Serif means a person wrote it. */
+  .draft, .specimen-line, .voice-sample, blockquote {
+    font-family: var(--serif);
+  }
+  .mono, .num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  /* Links were never given a colour, so every one of them — Privacy, Terms, the
+     sign-in link — rendered in the browser's default blue. On the daylight
+     palettes that was merely off-key; on a near-black ground it's #0000EE at
+     about 1.6:1, which is under half the legible minimum. The accent is the
+     instrument's own mark and already contrasts on every palette. */
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:hover { color: var(--ink); }
+  button { font: inherit; }
+
+  /* ============ intake overlay ============ */
+  /* Left-aligned and asymmetric. A centred stack — logo, headline, subhead,
+     rounded button — is the shape of every generated landing page there is,
+     and centring also fights the content: this page is about measuring lines
+     of text, and text is measured from a left margin. */
+  .intake {
+    position: fixed; inset: 0; z-index: 50; overflow-y: auto;
+    /* Two washes over the chassis, both anchored to where the eye starts.
+       A flat ground at this darkness is a void; a very slight lift behind the
+       headline and a colder fall-off in the far corner give the screen a
+       direction to be read in. Under 4% either way — visible as depth, not as
+       a gradient. */
+    background:
+      radial-gradient(120% 90% at 12% 8%,
+        color-mix(in srgb, var(--accent) 5%, transparent), transparent 60%),
+      radial-gradient(90% 70% at 100% 100%,
+        color-mix(in srgb, #fff 3%, transparent), transparent 65%),
+      var(--chassis);
+    display: grid; align-content: center;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    grid-template-areas: "brand brand" "hero actions" "rhythm actions" "note note";
+    column-gap: clamp(36px, 6vw, 96px); row-gap: 26px;
+    padding: clamp(28px, 6vw, 88px); text-align: left;
+    transition: opacity .5s ease, transform .5s ease;
+  }
+  .intake-brand { grid-area: brand; }
+  .intake-hero { grid-area: hero; }
+  .rhythm { grid-area: rhythm; align-self: start; }
+  .intake-actions { grid-area: actions; align-self: center; }
+  .intake-note { grid-area: note; }
+  /* One column below the fold-width, in reading order. */
+  @media (max-width: 860px) {
+    .intake {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "brand" "hero" "rhythm" "actions" "note";
+      align-content: start; padding-top: clamp(36px, 9vw, 80px);
+    }
+  }
+  .intake.gone { opacity: 0; transform: scale(1.02); pointer-events: none; }
+
+  .intake-brand {
+    display: flex; align-items: center; gap: 11px;
+    opacity: 0; animation: rise .7s .05s ease forwards;
+  }
+  .intake-brand .ruler { width: 26px; height: 26px; }
+  .intake-brand h1 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .2em; }
+
+  .intake-hero { display: flex; flex-direction: column; gap: 20px; }
+  /* The headline is set to break where a person would breathe, not where the
+     box happens to end — 13ch holds it to three short lines at every size. */
+  .intake-hero h2 {
+    max-width: 13ch;
+    font-size: clamp(30px, 5vw, 58px); line-height: 1.02; letter-spacing: -.045em;
+    font-weight: 500;
+    opacity: 0; animation: rise .7s .12s ease forwards;
+  }
+  .intake-hero h2 em { color: var(--accent); font-style: normal; }
+  .intake-hero p {
+    margin: 0; color: var(--ink-2); font-size: 15.5px; line-height: 1.6; max-width: 46ch;
+    opacity: 0; animation: rise .7s .22s ease forwards;
+  }
+
+  .rhythm { width: min(440px, 80vw); height: 46px; opacity: 0; animation: rise .8s .3s ease forwards; }
+  .rhythm path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rhythm .base { stroke: var(--line); stroke-width: 1; }
+
+  .intake-actions {
+    width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px;
+    opacity: 0; animation: rise .7s .4s ease forwards;
+  }
+
+  /* A slot, not a dashed rounded rectangle. The dashed box is the universal
+     upload widget and says nothing about what this one takes; this is the
+     feed slot on an instrument — a recess with a lit lip above it that you
+     put a document into.
+
+     It is now the loudest thing on the intake screen on purpose. It was a
+     hairline band competing with the headline beside it, and the single
+     action this whole screen exists for should not be the quietest element
+     on it. */
+  .dropzone {
+    position: relative; overflow: hidden;
+    border: 1px solid transparent; border-radius: 5px;
+    background: var(--well); box-shadow: var(--sunk);
+    padding: 22px 20px;
+    display: flex; align-items: center; gap: 16px; text-align: left;
+    cursor: pointer;
+    transition: box-shadow var(--dur-2) var(--ease-out),
+                background var(--dur-2) var(--ease-out);
+  }
+  /* The lit lip along the top edge of the slot. */
+  .dropzone::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent,
+                color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+    opacity: .5; transition: opacity var(--dur-2) var(--ease-out);
+  }
+  /* A scan travelling across the slot while a file is over it — the same
+     left-to-right gesture everything else in this app measures in. Only
+     while dragging: a permanently animating target is noise. */
+  .dropzone::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, transparent,
+                color-mix(in srgb, var(--accent) 14%, transparent), transparent);
+    width: 45%; transform: translateX(-120%); opacity: 0;
+  }
+  .dropzone:hover, .dropzone.drag {
+    box-shadow: var(--sunk), 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .dropzone:hover::before, .dropzone.drag::before { opacity: 1; }
+  .dropzone.drag { background: color-mix(in srgb, var(--accent) 7%, var(--well)); }
+  .dropzone.drag::after { opacity: 1; animation: scan 1.1s var(--ease-in-out) infinite; }
+  .dropzone .pin {
+    color: var(--accent); width: 30px; height: 30px; flex: none;
+    transition: transform var(--dur-2) var(--ease-spring);
+  }
+  .dropzone:hover .pin, .dropzone.drag .pin { transform: translateY(-2px); }
+  .dz-text { display: flex; flex-direction: column; gap: 3px; }
+  .dropzone .big { font-size: 15.5px; font-weight: 600; color: var(--ink); }
+  .dropzone .small { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); letter-spacing: .02em; }
+
+  .or {
+    display: flex; align-items: center; gap: 12px; color: var(--ink-3);
+    font-family: var(--mono); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .16em;
+  }
+  .or::before, .or::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+
+  .paste-wrap { display: flex; flex-direction: column; gap: 10px; }
+  /* Cut into the surface rather than laid on it: anything you type into is a
+     recess, which is the one consistent rule that tells an input from a
+     button at a glance on a panel this dark.
+
+     The writer's own words go in here, so this is one of the few places the
+     serif face is correct — see the type rule above. */
+  textarea.paste {
+    width: 100%; min-height: 108px; resize: vertical;
+    border: 1px solid transparent; border-radius: 4px;
+    background: var(--well); box-shadow: var(--sunk);
+    color: var(--ink); padding: 14px 16px;
+    font-family: var(--serif);
+    font-size: 15.5px; line-height: 1.6;
+    transition: border-color var(--dur-2) var(--ease-out),
+                background var(--dur-2) var(--ease-out),
+                box-shadow var(--dur-2) var(--ease-out);
+  }
+  textarea.paste::placeholder {
+    font-family: var(--sans); font-size: 14px; color: var(--ink-3); opacity: 1;
+  }
+  textarea.paste:hover { box-shadow: var(--sunk), 0 0 0 1px color-mix(in srgb, var(--ink-3) 35%, transparent); }
+  /* A ring of light rather than a thicker border: this box is the main thing
+     someone types into, and growing its border on focus nudges everything
+     under it down by a pixel at the exact moment they start writing. */
+  textarea.paste:focus {
+    border-color: transparent; outline: none;
+    box-shadow: var(--sunk),
+                0 0 0 1px var(--accent),
+                0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  /* Still a 2px-radius bordered control, deliberately. This is an instrument
+     panel, not a landing page, and the site's pills would be wrong here. What
+     changed is the feedback: hover lifts a pixel and warms the border, press
+     returns and compresses just past resting, and both run on the shared
+     durations so a button here answers at the same speed as one on the site.
+     Transform and box-shadow only — neither can trigger a layout pass, which
+     matters on a view that can hold forty of these. */
+  /* A key on a panel, not a pill on a page. Square-ish, mono, with a lit top
+     lip so it reads as a physical thing standing slightly proud of the
+     chassis — and it goes down when pressed rather than merely dimming. */
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--raised);
+    color: var(--ink); padding: 9px 15px; border-radius: 3px; cursor: pointer;
+    font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .03em;
+    box-shadow: var(--lip);
+    transition: transform var(--dur-1) var(--ease-out),
+                background var(--dur-2) var(--ease-out),
+                border-color var(--dur-2) var(--ease-out),
+                color var(--dur-2) var(--ease-out),
+                box-shadow var(--dur-2) var(--ease-out);
+  }
+  .btn:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    color: var(--accent); transform: translateY(-1px);
+    box-shadow: var(--lip-hard), 0 3px 12px -4px rgba(0,0,0,.7);
+  }
+  /* Pressed: the lip goes out and the shadow inverts, so the key is down in
+     its well rather than floating a pixel lower. */
+  .btn:active { transform: translateY(0); box-shadow: var(--sunk); }
+  .btn[disabled] { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+  /* One token instead of three rules: each palette names the colour that reads
+     on its own accent, so a pale accent gets dark text without a special case. */
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  /* Brightness rather than opacity: fading a filled button toward the page
+     made it look disabled at the moment it was being pressed. */
+  .btn.primary:hover { color: var(--on-accent); filter: brightness(1.08); box-shadow: var(--glow); }
+  .btn.ghost { background: transparent; }
+
+  /* The way back in, under the intake actions and deliberately quiet — it's
+     for the few who already have an account, not a gate for everyone else. */
+  .intake-signin { margin-top: 18px; text-align: center; }
+  .intake-signin[hidden] { display: none; }
+  .intake-signin .small-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px;
+    color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .intake-signin .small-link:hover { color: var(--ink); }
+  .intake-signin .msg { font-size: 12.5px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.5; }
+  .intake-signin .msg.bad { color: var(--clay); }
+  .signin-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .signin-row input { flex: 0 1 220px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 13.5px; }
+  .signin-row input:focus { border-color: var(--accent); outline: none; }
+  #acctPwForm { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 4px; }
+  .intake-signin .link { display: block; font-size: 11.5px; word-break: break-all;
+    background: var(--surface-2); border-radius: 6px; padding: 7px 9px; margin-top: 8px;
+    font-family: var(--mono); }
+
+  .intake-note { font-size: 12.5px; color: var(--ink-3); max-width: 460px; line-height: 1.5;
+    opacity: 0; animation: rise .7s .5s ease forwards; }
+  .intake-note b { color: var(--ink-2); font-weight: 600; }
+
+  .reading { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .reading .label { font-size: 14px; color: var(--ink-2); }
+  .intake-error { font-size: 13.5px; color: var(--amber); background: var(--amber-soft); border-radius: 8px; padding: 10px 14px; line-height: 1.5; }
+  .intake-error .mono { font-family: var(--mono); }
+  .scan { width: 220px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .scan::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: var(--accent); animation: scan 1s ease-in-out infinite; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* ============ app shell ============
+
+     Was a 1240px-wide centred column: a 232px rail and a text column, both on
+     the same flat ground, floating in empty space on anything wider than a
+     laptop. It read as a document that happened to have a sidebar.
+
+     Now it is a case with a panel mounted in it. The shell fills the glass —
+     no max-width, because an instrument is not a body of text and the reading
+     area is capped where it actually matters, on the content inside each
+     panel. The rail is the chassis: a darker recess the panel is bolted into,
+     with a lit edge rather than a border between them. */
+  .shell {
+    display: grid;
+    grid-template-columns: 264px minmax(0,1fr);
+    min-height: 100vh;
+    background: var(--chassis);
+  }
+  /* Sticky, because the Mirror is a long page and the rail is the only way
+     between panels. Left static, scrolling down past the first histogram took
+     the mark and every nav button off the top of the screen, and getting to
+     Draft Feedback meant scrolling all the way back up to find out it was
+     still there. It reads as the app losing its name halfway through. */
+  .rail {
+    padding: 22px 18px 18px;
+    display: flex; flex-direction: column; gap: 22px;
+    position: sticky; top: 0; align-self: start;
+    max-height: 100svh; overflow-y: auto;
+    background: var(--chassis); z-index: 5;
+    /* The lit edge, drawn as a pseudo-element so it can be a gradient. */
+    border-right: 0;
+  }
+  .rail::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
+    background: var(--edge); pointer-events: none;
+  }
+  /* Scrollbar furniture, because on a chassis this dark the default is a
+     bright slab down the side of the rail. */
+  .rail::-webkit-scrollbar { width: 9px; }
+  .rail::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--ink-3) 22%, transparent);
+    border-radius: 99px; border: 3px solid transparent; background-clip: content-box;
+  }
+  .rail::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ink-3) 40%, transparent); background-clip: content-box; }
+
+  /* The mark, set into the chassis like a nameplate. */
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand .ruler {
+    width: 26px; height: 26px; flex: none; color: var(--accent);
+    padding: 4px; border-radius: 6px;
+    background: var(--raised); box-shadow: var(--lip);
+  }
+  .brand h1 {
+    font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .2em; color: var(--ink);
+  }
+
+  /* ---- channels ----
+     Numbered, because this is a panel of inputs and the number is how an
+     instrument names one. The indicator is a bar on the leading edge that
+     grows from nothing rather than a filled pill: a filled row competes with
+     the readouts to its right for the eye, and the eye should land on the
+     readout. */
+  .nav { display: flex; flex-direction: column; gap: 1px; counter-reset: channel; }
+  .nav button {
+    position: relative;
+    border: 0; background: transparent; color: var(--ink-2);
+    font-family: var(--mono); font-size: 12.5px; letter-spacing: .01em;
+    text-align: left; padding: 10px 11px 10px 34px; border-radius: 4px;
+    cursor: pointer; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px;
+    transition: background var(--dur-2) var(--ease-out),
+                color var(--dur-2) var(--ease-out);
+  }
+  /* 01, 02, 03 … generated, so adding a panel cannot leave a gap in the
+     sequence the way a hand-typed number would. */
+  .nav button::before {
+    counter-increment: channel;
+    content: counter(channel, decimal-leading-zero);
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    font-size: 10px; color: var(--tick); letter-spacing: .06em;
+    transition: color var(--dur-2) var(--ease-out);
+  }
+  /* The indicator. scaleY from the centre so it opens rather than slides. */
+  .nav button::after {
+    content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px;
+    border-radius: 2px; background: var(--accent);
+    transform: scaleY(0); transform-origin: center;
+    transition: transform var(--dur-2) var(--ease-spring);
+  }
+  .nav button:hover { background: var(--raised); color: var(--ink); }
+  .nav button:hover::before { color: var(--ink-3); }
+  .nav button[aria-current="true"] {
+    background: var(--raised); color: var(--ink); font-weight: 500;
+    box-shadow: var(--lip);
+  }
+  .nav button[aria-current="true"]::after { transform: scaleY(1); }
+  .nav button[aria-current="true"]::before { color: var(--accent); }
+  .nav .tally {
+    font-family: var(--mono); font-size: 10px; color: var(--ink-3);
+    padding: 2px 6px; border-radius: 3px; background: var(--well);
+    letter-spacing: .04em; min-width: 20px; text-align: center;
+  }
+  .nav button[aria-current="true"] .tally { color: var(--accent); }
+
+  .rail-actions { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
+  .rail-actions .btn { padding: 8px 12px; font-size: 12px; text-align: center; justify-content: center; }
+  .rail-note {
+    font-family: var(--mono); font-size: 10.5px; line-height: 1.6;
+    color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px;
+    letter-spacing: .01em;
+  }
+  .rail-note a { color: var(--ink-2); }
+  .rail-note a:hover { color: var(--accent); }
+
+  /* The code box in the rail. Quiet by default — most people don't have one —
+     but always in the same corner, so someone who does never has to hunt. */
+  .rail-code { display: flex; flex-direction: column; gap: 7px; }
+  /* `hidden` only sets display:none through the UA stylesheet, so the flex
+     above would quietly un-hide it — the same trap the nav hit. */
+  .rail-code[hidden] { display: none; }
+  .rail-code-label { font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); }
+  .rail-code input {
+    width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+    color: var(--ink); padding: 8px 10px; font-family: var(--mono);
+    font-size: 13px; text-transform: uppercase; letter-spacing: .12em;
+  }
+  .rail-code input::placeholder { letter-spacing: .12em; color: var(--ink-3); opacity: .6; }
+  .rail-code input:focus { border-color: var(--accent); outline: none; }
+  .rail-code .btn { width: 100%; padding: 7px 10px; font-size: 12.5px; }
+  .rail-code .wl-count { margin: 0; font-size: 11.5px; }
+  .rail-code .wl-count:empty { display: none; }
+  .rail-code .st-key { font-size: 11.5px; padding: 8px 9px; margin: 0; border-radius: 6px; }
+
+  /* Palette picker. Each swatch is a paint chip, not a coloured dot: three
+     bands showing the ground, the accent and the ink you'd actually get, in
+     the light or dark you're actually in. You pick the material, not the hue. */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip {
+    width: 30px; height: 34px; padding: 0; cursor: pointer; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 5px; background: none;
+    display: flex; flex-direction: column; transition: transform .12s ease, border-color .12s ease;
+  }
+  .chip i { display: block; flex: 1 1 auto; }
+  .chip i:nth-child(2) { flex: 0 0 9px; }
+  .chip i:nth-child(3) { flex: 0 0 5px; }
+  .chip:hover { transform: translateY(-1px); border-color: var(--ink-3); }
+  .chip[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) { .chip { transition: none; } .chip:hover { transform: none; } }
+
+  /* sign-in, in the rail */
+  .acct { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+  .acct:empty { display: none; }
+  .acct .who { font-size: 12px; color: var(--ink-2); line-height: 1.45; word-break: break-word; }
+  .acct .who b { color: var(--ink); font-weight: 600; }
+  .acct input { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; font-size: 13px; width: 100%; }
+  .acct input:focus { border-color: var(--accent); outline: none; }
+  .acct .msg { font-size: 12px; color: var(--ink-3); line-height: 1.45; }
+  .acct .msg.bad { color: var(--clay); }
+  .acct .link { font-size: 11.5px; word-break: break-all; background: var(--surface-2); border-radius: 6px; padding: 7px 9px; font-family: var(--mono); }
+  .acct .small-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-3); text-decoration: underline; cursor: pointer; text-align: left; }
+  .acct .small-link:hover { color: var(--ink); }
+
+  /* The lit face. Its own ground, one step up from the chassis, and the
+     reading width is capped here rather than on the shell — so the panel
+     fills the glass while the prose inside it stays readable. */
+  .main {
+    padding: 0 0 72px; min-width: 0;
+    background: var(--glass);
+    box-shadow: -1px 0 0 color-mix(in srgb, #fff 4%, transparent);
+  }
+  .panel { display: none; flex-direction: column; gap: 26px; padding: 0 clamp(20px,3.4vw,44px); }
+  .panel[data-active="true"] { display: flex; }
+  /* A working width, not a reading width. Capping the panel at a prose measure
+     (78ch) left half a laptop screen empty beside every chart and forced
+     .grid-2 into one column on a display wide enough for two. The things that
+     actually need a narrow measure set their own: .head p at 68ch, .tiles at
+     52ch, .summary and the prose blocks likewise. */
+  .panel > *:not(.head) { max-width: 1080px; width: 100%; }
+
+  /* ---- panel header ----
+     Sticky, and full-bleed to the panel's edges rather than inset with the
+     content. The Mirror runs to several screens and the header is what tells
+     you which of the six channels you are reading; scrolled away, every panel
+     looks the same halfway down.
+
+     The measurement rule under it is kept — it is the app's signature — but
+     rebuilt: it was a flat repeating-gradient, and it is now a ruled scale
+     with a heavier index mark every fifth tick, the way a real one is
+     printed. */
+  .head {
+    display: flex; flex-direction: column; gap: 5px;
+    position: sticky; top: 0; z-index: 4;
+    margin: 0 calc(clamp(20px,3.4vw,44px) * -1);
+    padding: 26px clamp(20px,3.4vw,44px) 0;
+    background: color-mix(in srgb, var(--glass) 92%, transparent);
+    backdrop-filter: blur(14px) saturate(1.15);
+  }
+  .head h2 {
+    font-size: clamp(19px, 2.1vw, 25px); font-weight: 600;
+    letter-spacing: -.005em; color: var(--ink);
+  }
+  .head p { margin: 0; color: var(--ink-2); font-size: 13.5px; max-width: 68ch; }
+  .head::after {
+    content: ""; height: 9px; margin-top: 12px; align-self: stretch;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 55%, transparent);
+    background:
+      repeating-linear-gradient(90deg, var(--ink-3) 0 1px, transparent 1px 60px),
+      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px 12px);
+    background-size: 100% 9px, 100% 5px;
+    background-repeat: repeat-x;
+  }
+  /* A stamp rather than a pill: it is the instrument saying where a number
+     came from, so it is set in mono and cut into the surface. */
+  .provenance {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .07em;
+    text-transform: uppercase;
+    padding: 4px 9px; border-radius: 3px; border: 0;
+    background: var(--well); box-shadow: var(--sunk); color: var(--ink-3);
+  }
+  .provenance b { color: var(--ink-2); font-weight: 600; }
+
+  /* ============ cards / reveal ============ */
+  /* Sections are ruled, not boxed.
+
+     Everything here used to be a rounded card with a shadow, floating on a
+     tinted ground, arranged in a two-column grid — which is what every
+     generated page looks like, and it also lies about the content: a shadow
+     says "this object is above the page", and a measurement isn't an object.
+     A hairline rule and a label say "this is a section of a document", which
+     is what a specimen sheet or a lab notebook actually does. Same information,
+     no upholstery. */
+  /* Still ruled rather than boxed — see the note above, it is the reason this
+     does not look like every other generated page. What changed is that the
+     rule now carries the section's label instead of floating above it: the
+     heading sits *in* the rule, the way a legend sits in the frame of a
+     printed chart, so a section reads as one object without needing a box
+     drawn round it. */
+  .card {
+    background: none; border: 0; border-top: 1px solid var(--line);
+    border-radius: 0; padding: 20px 0 4px; box-shadow: none;
+    position: relative;
+  }
+  .card > h3 {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .16em;
+    color: var(--ink-3); font-weight: 600; margin-bottom: 4px;
+    /* Lifted onto the rule and given the panel ground behind it, so the line
+       breaks cleanly round the words rather than running under them. */
+    position: relative; top: -30px; margin-bottom: -18px;
+    padding-right: 10px; background: var(--glass);
+  }
+  .card > h3::before {
+    content: ""; width: 5px; height: 5px; flex: none;
+    background: var(--accent); border-radius: 1px;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .card > .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 16px 40px; }
+
+  /* ---- the four layout utilities ----
+     These replace the static inline style= attributes that were on the markup
+     (`style="display:flex; flex-direction:column; gap:24px"` and friends).
+     Four classes, not a utility framework: the point is that no layout value
+     is written in the HTML, so changing the rhythm is one edit here.
+
+     The inline styles still in the JS set computed values — a swatch's colour,
+     a bar's width — and belong there; a class per possible width is not a
+     consolidation. */
+  .stack { display: flex; flex-direction: column; gap: 24px; }
+  .has-gap-top { margin-top: 11px; }
+  .has-gap-top-lg { margin-top: 24px; }
+  .btn-row.is-start { justify-content: flex-start; }
+  .btn-row.is-centered { justify-content: center; }
+
+  .reveal { opacity: 0; transform: translateY(12px); }
+  .reveal.in { opacity: 1; transform: none; transition: opacity .5s ease, transform .5s ease; }
+
+  /* stat tiles */
+  /* Measurements read as a calibration table, not as three big numbers in
+     boxes. The label leads, the number is right-aligned in tabular figures so
+     the decimal points line up down the column, and the unit sits after it in
+     the same size — the way any instrument prints a reading. A row is a fact;
+     a tile is a advertisement for a fact. */
+  /* Capped, because the argument for rows only holds if you can see the row.
+     Full-bleed on a wide screen put "LEXICAL RANGE" and "77" nine hundred
+     pixels apart, and no amount of aligned decimal points survives that much
+     empty paper between the label and its number. An instrument prints its
+     readings in a narrow column for the same reason. */
+  .tiles {
+    display: flex; flex-direction: column; max-width: 52ch;
+    background: var(--well); box-shadow: var(--sunk);
+    border-radius: 4px; padding: 4px 14px;
+  }
+  /* Leader dots between the label and its figure. A calibration table prints
+     them for exactly this reason: at 52ch the eye still has to travel, and a
+     dotted leader is how a printed table stops the row from coming apart —
+     cheaper and quieter than a rule per row, which is what was here. */
+  .tile {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 0;
+    padding: 10px 0; border-bottom: 0; background: none; border-radius: 0;
+    transition: background var(--dur-2) var(--ease-out);
+  }
+  .tile + .tile { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+  .tile::after {
+    content: ""; grid-column: 2; align-self: baseline;
+    margin: 0 8px 0 8px; height: 1em;
+    background-image: radial-gradient(circle, var(--tick) 0 .8px, transparent .8px);
+    background-size: 6px 100%; background-position: 0 .72em; background-repeat: repeat-x;
+  }
+  .tile .label {
+    grid-column: 1;
+    font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-2);
+  }
+  .tile .value {
+    grid-column: 3;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums; font-size: 18px; line-height: 1.1;
+    font-weight: 500; letter-spacing: -.01em; text-align: right; color: var(--ink);
+  }
+  /* The unit belongs beside the number, on the same line, quietly. */
+  .tile .unit { font-size: 12px; color: var(--ink-3); grid-column: 1; margin-top: -6px; }
+
+  /* writing over time — small multiples, one sparkline per metric */
+  .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .spark { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; }
+  .spark .label { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
+  .spark .now { display: flex; align-items: baseline; gap: 7px; }
+  .spark .now b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 23px; font-weight: 400; line-height: 1.1; }
+  /* Direction is coloured, not judged: more or less than before is not better
+     or worse for any of these, so up and down share one neutral treatment. */
+  .spark .delta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .spark .delta.flat { opacity: .65; }
+  .spark svg { width: 100%; height: 40px; display: block; overflow: visible; }
+  .spark .line { fill: none; stroke: var(--data); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .dot { fill: var(--data); }
+  .spark .band { fill: var(--accent-soft); opacity: .55; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spark .line { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw .7s ease-out forwards; }
+  }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  /* histogram */
+  .hist { display: flex; align-items: flex-end; gap: 2px; height: 168px; padding-top: 20px; border-bottom: 1px solid var(--line); }
+  .hist .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 100%; }
+  .hist .bar { width: 100%; background: var(--data); border-radius: 4px 4px 0 0; height: 0; transition: height .7s cubic-bezier(.22,1,.36,1); }
+  .hist .col:hover .bar { filter: brightness(1.15); }
+  .hist .n { font-size: 11px; color: var(--ink-3); }
+  .hist-axis { display: flex; gap: 2px; margin-top: 7px; }
+  .hist-axis span { flex: 1; text-align: center; font-size: 11px; color: var(--ink-3); }
+  .axis-title { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 9px; }
+
+  /* hero — the Mirror's thesis: your rhythm, measured */
+  .hero { display: flex; flex-direction: column; gap: 14px; }
+  .hero-num { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .hero-value { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: clamp(46px, 9vw, 74px); line-height: 1; letter-spacing: -.03em; color: var(--ink); }
+  .hero-unit { font-size: 15px; color: var(--ink-2); max-width: 34ch; }
+  .hero-sky { display: flex; align-items: flex-end; gap: 3px; height: 92px; border-bottom: 1.5px solid var(--ink); }
+  .hero-sky .col2 { flex: 1; display: flex; align-items: flex-end; height: 100%; }
+  .hero-sky .bar { width: 100%; background: var(--data); border-radius: 3px 3px 0 0; height: 0; transition: height .8s cubic-bezier(.22,1,.36,1); }
+  .hero-scale { display: flex; font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; color: var(--ink-3); }
+  .hero-scale span { flex: 1; text-align: center; }
+  .hero-annot { display: flex; gap: 18px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
+  .hero-annot b { color: var(--ink); font-weight: 600; }
+
+  /* horizontal bars */
+  .rows { display: flex; flex-direction: column; gap: 9px; }
+  .row { display: grid; grid-template-columns: 92px minmax(0,1fr) 46px; align-items: center; gap: 11px; }
+  .row .key { font-size: 13px; color: var(--ink-2); }
+  .row .track { background: var(--surface-2); border-radius: 4px; height: 15px; overflow: hidden; }
+  .row .fill { height: 100%; background: var(--data); border-radius: 4px; width: 0; transition: width .7s cubic-bezier(.22,1,.36,1); }
+  .row .val { font-size: 12px; color: var(--ink-3); text-align: right; }
+
+  /* The app explaining a number it just showed you. It was a filled tinted
+     slab, which made the commentary the loudest thing on a page whose whole
+     point is the measurement — the note was outshouting the reading. Now it's
+     an indented margin note: one rule, no fill, and it sits behind the data
+     where a footnote belongs. */
+  .readout {
+    background: none; border-left: 1px solid var(--line); border-radius: 0;
+    padding: 2px 0 2px 14px; font-size: 13.5px; line-height: 1.55;
+    color: var(--ink-3); margin-top: 16px; max-width: 68ch;
+  }
+  .readout strong { color: var(--ink); font-weight: 600; }
+
+  /* The combination, showing itself as it's dialled in. */
+  /* Bottom right, which is the one corner of this layout with nothing in it —
+     bottom left is the palette chips, and the two sat on top of each other. */
+  #knock {
+    position: fixed; right: 20px; bottom: 16px; z-index: 90; pointer-events: none;
+    font-family: var(--mono);
+    font-size: 13px; letter-spacing: .34em; color: var(--ink-3);
+    opacity: 0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease;
+  }
+  #knock.on { opacity: .85; transform: none; }
+  #knock::after { content: "_"; opacity: .5; }
+
+  /* The door opening: the ruler edge from every panel heading, swept across the
+     whole page. Half a second, once, and only when you've earned it. */
+  .door-wipe {
+    position: fixed; inset: 0; z-index: 100; pointer-events: none;
+    background:
+      linear-gradient(to right, var(--ground) 0 calc(100% - 3px), var(--accent) calc(100% - 3px) 100%),
+      repeating-linear-gradient(to right, var(--ink-3) 0 1px, transparent 1px 11px) top / 100% 8px no-repeat;
+    transform: translateX(-100%);
+    animation: doorSweep .52s cubic-bezier(.7, 0, .3, 1) forwards;
+  }
+  @keyframes doorSweep { to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .door-wipe { display: none; } }
+
+  /* The two sides. A segmented switch rather than two more items in the same
+     list: Service and Store aren't peers of "Draft Feedback", they're the two
+     halves the panel list lives inside, and a flat list of seven said otherwise. */
+  .sides { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); }
+  .sides button {
+    font-family: var(--mono);
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em;
+    background: none; border: 0; color: var(--ink-3); padding: 9px 6px; cursor: pointer;
+  }
+  .sides button + button { border-left: 1px solid var(--line); }
+  .sides button:hover { color: var(--ink); }
+  .sides button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+
+  /* ============ the shop ============
+     The Service side is paper: ruled, never boxed, no shadow, on the stated
+     grounds that "a shadow says this object is above the page, and a
+     measurement isn't an object."
+
+     A product is. It's a thing you take away, and the app already decided what
+     money looks like here — .pricing is a deep --pay slab with light ink, the
+     one serif in the whole page, and a gold flag. That was built for a single
+     card inside a paywall. The shop is the same object grown into a room, so
+     crossing from Service to Store feels like turning from your own desk to a
+     counter, rather than reading a fifth panel of the same document.
+
+     Nothing new is invented and no colour is hardcoded past the ink: the field
+     is the palette's own --pay, so all five palettes and both modes come along
+     for free. The token names are .pricing's on purpose — two objects made of
+     the same material shouldn't be able to drift apart. */
+  .shop {
+    --shop-ink: #f0f4ea; --shop-ink-2: rgba(240,244,234,.72);
+    --shop-line: rgba(240,244,234,.17); --shop-flag: #d8ab54;
+    position: relative; overflow: hidden;
+    background: var(--pay); color: var(--shop-ink);
+    border-radius: 14px; padding: 30px 32px 26px; box-shadow: var(--shadow-lg);
+  }
+  /* In the dark the page is already near-black, so the slab needs an edge to
+     hold its shape — the same fix .pricing needs, for the same reason. Dark is
+     the default now, so this is "unless the lights were turned on". */
+  :root:not([data-theme="light"]) .shop { border: 1px solid var(--accent-soft); }
+  /* The ruler edge every panel header carries, in the slab's own ink. */
+  .shop::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
+    background: repeating-linear-gradient(to right, var(--shop-line) 0 1px, transparent 1px 11px);
+  }
+  .shop-head { display: flex; align-items: flex-start; justify-content: space-between;
+               gap: 20px; flex-wrap: wrap; padding-bottom: 20px; }
+  .shop-eyebrow { font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--shop-ink-2); }
+  /* The serif that .pricing reserved for talking about money, promoted to the
+     room where all of it is talked about. */
+  .shop-head h2 { margin: 7px 0 0; font-family: var(--serif);
+    font-size: 27px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; color: var(--shop-ink); }
+  .shop-head p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--shop-ink-2); max-width: 46ch; }
+  .shop-state { font-family: var(--mono); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .12em; color: var(--shop-flag);
+    border: 1px solid var(--shop-line); border-radius: 999px; padding: 5px 11px; flex: none; }
+
+  /* The left column is what happens after you buy. The code box that used to
+     live here moved to the rail, where it's reachable from every panel rather
+     than only from inside the shop. */
+  .shop-cols { display: grid; grid-template-columns: minmax(215px, 275px) minmax(0, 1fr);
+               gap: 38px; align-items: start; }
+  .shop-aside { position: sticky; top: 28px; }
+  .counter-note { margin: 0; padding-left: 1px; }
+  .counter-note dt { font-family: var(--mono); font-size: 10px;
+    text-transform: uppercase; letter-spacing: .14em; color: var(--shop-flag); margin-top: 14px; }
+  .counter-note dt:first-child { margin-top: 0; }
+  .counter-note dd { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--shop-ink-2); }
+
+  /* The stock, as a price list.
+     Signature: the dot leader. It's the vernacular of a printed catalogue or a
+     menu — and it's the same repeating-linear-gradient the ruler edge is made
+     of, so the shop borrows the app's own device rather than importing one. */
+  .lot { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 20px;
+         padding: 22px 0; border-top: 1px solid var(--shop-line); }
+  .lot:first-child { border-top: 0; padding-top: 4px; }
+  .lot-code { font-family: var(--mono); font-size: 11.5px;
+              color: var(--shop-ink-2); padding-top: 6px; letter-spacing: .04em; }
+  .lot-line { display: flex; align-items: baseline; gap: 10px; }
+  .lot-name { font-family: var(--serif);
+    font-size: 19px; font-weight: 500; letter-spacing: -.01em; color: var(--shop-ink);
+    text-transform: none; margin: 0; flex: 0 1 auto; }
+  .lot-leader { flex: 1 1 auto; min-width: 18px; height: 3px; align-self: flex-end; margin-bottom: 5px;
+    background: repeating-linear-gradient(to right, var(--shop-line) 0 2px, transparent 2px 7px); }
+  .lot-price { font-family: var(--mono); font-size: 19px;
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--shop-ink); flex: none; }
+  /* The picture, when a row has one. Bordered rather than floating, because
+     every product here is a window onto a screen and a hard edge says so.
+     Capped by height, not width: these are wide screenshots, and letting one
+     set its own height pushes the price off the top of the fold. */
+  .lot-shot { display: block; margin: 11px 0 0; max-width: 520px; border: 1px solid var(--shop-line);
+              border-radius: 3px; overflow: hidden; background: var(--shop-line); line-height: 0; }
+  .lot-shot img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover;
+                  object-position: top left; }
+  .lot-shot:hover { border-color: var(--shop-ink-2); }
+  .lot-blurb { color: var(--shop-ink-2); font-size: 14px; line-height: 1.55; margin: 9px 0 0; max-width: 58ch; }
+  .lot-detail { color: var(--shop-ink-2); opacity: .78; font-size: 12.5px; line-height: 1.55;
+                margin: 7px 0 0; max-width: 58ch; }
+  .lot-foot { display: flex; align-items: center; justify-content: space-between;
+              gap: 16px; flex-wrap: wrap; margin-top: 13px; }
+  .kind { font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+          letter-spacing: .14em; color: var(--shop-ink-2); }
+  .st-soon { font-family: var(--mono); font-size: 10.5px;
+             text-transform: uppercase; letter-spacing: .12em; color: var(--shop-ink-2); }
+  /* The ask. Quiet until clicked — a shelf of open email boxes reads as a
+     mailing-list trap rather than a shop. */
+  .shop .st-ask { font-size: 12px; padding: 7px 13px; flex: none; }
+  .lot-ask { margin-top: 12px; }
+  .lot-ask[hidden] { display: none; }
+  .ask-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ask-row input { flex: 1 1 220px; min-width: 0; border: 1px solid var(--shop-line);
+    border-radius: 6px; background: rgba(10,12,8,.24); color: var(--shop-ink);
+    padding: 9px 11px; font: inherit; font-size: 13.5px; }
+  .ask-row input::placeholder { color: var(--shop-ink-2); opacity: .65; }
+  .ask-row input:focus { outline: none; border-color: var(--shop-flag); }
+  .ask-note { margin: 9px 0 0; font-size: 12px; color: var(--shop-ink-2); }
+  .st-key { font-family: var(--mono); font-size: 14px; background: var(--surface-2);
+            padding: 12px 14px; word-break: break-all; user-select: all; margin: 12px 0 10px; }
+  .shop .tag { color: var(--shop-ink-2); border-color: var(--shop-line); }
+  .shop .btn { border-color: var(--shop-line); background: transparent; color: var(--shop-ink); }
+  .shop .btn:hover { border-color: var(--shop-flag); color: var(--shop-flag); }
+  .shop .btn.primary { background: var(--shop-flag); border-color: var(--shop-flag); color: #241a06; }
+  .tag { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3);
+         border: 1px solid var(--line); padding: 3px 7px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .shop-foot { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--shop-line);
+               color: var(--shop-ink-2); font-size: 12.5px; line-height: 1.55; max-width: 68ch; }
+
+  @media (max-width: 860px) {
+    .shop { padding: 24px 20px 20px; }
+    .shop-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+    .shop-aside { position: static; }
+  }
+  @media (max-width: 620px) {
+    .lot { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .lot-code { padding-top: 0; }
+    /* A leader that has to wrap stops being one. */
+    .lot-line { flex-wrap: wrap; }
+    .lot-leader { display: none; }
+  }
+
+  /* the ask-for-access wall */
+  .wl { border-top-width: 2px; border-top-color: var(--accent); max-width: 62ch; }
+  .wl h3 { color: var(--ink); font-size: 13px; }
+  .wl-body { font-size: 14.5px; line-height: 1.6; color: var(--ink-2); margin: 0 0 18px; }
+  .wl-form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wl-form input {
+    flex: 1 1 220px; border: 1px solid var(--line); border-radius: 0; background: var(--surface);
+    color: var(--ink); padding: 10px 12px; font: inherit; font-size: 14px;
+  }
+  .wl-form input:focus { border-color: var(--accent); outline: none; }
+  .wl-form .btn { flex: 0 0 auto; }
+  .wl-count { font-size: 12.5px; color: var(--ink-3); margin: 12px 0 0; }
+
+  /* Phrases you reach for. These were also called `.chip`, three hundred lines
+     below the palette swatches and therefore winning every property the two
+     rules shared — the swatches were being given the phrase chip's padding and
+     background, which collapsed their colour bands to zero width. The picker
+     for five hand-drawn palettes was rendering five empty boxes. Two different
+     things, two different names. */
+  .phrases { display: flex; flex-wrap: wrap; gap: 7px; }
+  .phrase { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface-2);
+            border-radius: 5px; padding: 5px 10px; font-size: 13px; }
+  .phrase .count { font-size: 11px; color: var(--ink-3); }
+
+  .errlist { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+  .errlist li { display: flex; align-items: baseline; gap: 9px; font-size: 13px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+  .errlist li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .errlist .mono { font-family: var(--mono); }
+  .errlist .arrow { color: var(--ink-3); } .errlist .fix { color: var(--good); } .errlist .bad { color: var(--amber); }
+
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .status.ready { background: var(--good-soft); color: var(--good); }
+  .status.attention { background: var(--amber-soft); color: var(--amber); }
+  .status.pending { background: var(--surface-2); color: var(--ink-3); }
+
+  .queue { display: flex; flex-direction: column; }
+  .item { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .course { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin-bottom: 2px; }
+  .item .title { font-size: 14.5px; font-weight: 500; }
+  .item .due { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+
+  /* progress + work lists */
+  .progress-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .progress-head h3 { font-size: 15px; }
+  .progress-count .big { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 30px; letter-spacing: -.02em; line-height: 1; }
+  .progress-count .unit { font-size: 15px; color: var(--ink-3); }
+  .pbar { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .pfill { height: 100%; background: var(--good); border-radius: 6px; }
+  .pbar-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 11px; font-size: 12.5px; color: var(--ink-3); }
+  .pbar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.done { background: var(--good); } .dot.todo { background: var(--ink-3); } .dot.soon { background: var(--amber); }
+
+  /* One column, not two. Rows carry their own buttons now, and side by side
+     each list is narrow enough that a normal assignment title wraps to four
+     lines with the actions crushed against it. */
+  .worklists { display: grid; grid-template-columns: 1fr; gap: 22px; }
+  .worklist-title { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+  .worklist-title .mono { color: var(--ink-2); }
+  .item.soon { position: relative; }
+  .item.soon .title::after { content: "due tomorrow"; margin-left: 9px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--amber); background: var(--amber-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .check { width: 16px; height: 16px; color: var(--good); flex: none; }
+  .item .titlerow { display: flex; align-items: center; gap: 8px; }
+
+  /* the assignment you type in, and the row actions on one you already added */
+  .qz-fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 13px; }
+  .qz-fields .field { min-width: 150px; }
+  .qz-fields .field.grow { flex: 1 1 260px; }
+  .field > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .qz-actions { display: flex; gap: 6px; flex: none; }
+  .qz-actions button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-3); border-radius: 7px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .qz-actions button:hover { color: var(--ink); border-color: var(--ink-3); }
+  .qz-actions button.go:hover { color: var(--accent); border-color: var(--accent); }
+  .item.overdue .title::after { content: "overdue"; margin-left: 9px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--clay); background: var(--clay-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .qz-empty { color: var(--ink-3); font-size: 14px; padding: 4px 0; }
+
+  /* test predictions */
+  .prep-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pred-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 12px; font-weight: 600; }
+  .preds { display: flex; flex-direction: column; gap: 12px; }
+  .pred { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 13px; align-items: start; }
+  .like { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 0; border-radius: 999px; text-align: center; margin-top: 2px; }
+  .like.high { background: var(--clay-soft); color: var(--clay); }
+  .like.med { background: var(--amber-soft); color: var(--amber); }
+  .like.low { background: var(--surface-2); color: var(--ink-3); }
+  .pred-topic { font-size: 14.5px; font-weight: 600; }
+  .pred-why { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin-top: 3px; }
+  .pred-why b { color: var(--ink); font-weight: 600; }
+
+  /* draft feedback */
+  .draft { font-family: var(--serif); font-size: 16px; line-height: 1.8; max-width: 62ch; }
+  .draft .s.long { border-bottom: 2px solid var(--amber); padding-bottom: 1px; }
+  .rubric { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 12px; }
+  .rubric-item { border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; display: flex; flex-direction: column; gap: 6px; }
+  .rubric-item .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .rubric-item .dim { font-size: 13px; font-weight: 600; }
+  .rubric-item .why { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+  .rate { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .rate.strong { background: var(--good-soft); color: var(--good); }
+  .rate.dev { background: var(--amber-soft); color: var(--amber); }
+  .rate.weak { background: var(--clay-soft); color: var(--clay); }
+  /* Voice-match readout under a generated draft. */
+  .match-ok, .match-warn { margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .match-ok { color: var(--good); }
+  .match-warn { color: var(--amber); }
+  .fixes { display: flex; flex-direction: column; gap: 13px; }
+  .fix { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; align-items: start; }
+  .fix .n { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+  .fix .body { font-size: 13.5px; line-height: 1.55; }
+  .fix .body b { font-weight: 600; }
+  .fix .body .quote { font-style: italic; color: var(--ink-2); }
+
+  /* compose */
+  .compose-form { display: flex; flex-direction: column; gap: 13px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .field select, .field input { transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 14px; }
+  .field select:hover, .field input:hover { border-color: var(--ink-3); }
+  .field select:focus, .field input:focus {
+    border-color: var(--accent); outline: none; background: var(--surface-2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  #cmIntent { min-height: 84px; }
+  /* Standalone input outside a .field (license key entry). */
+  .input { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 9px 11px; font: inherit; font-size: 14px; }
+  .input:focus { border-color: var(--accent); outline: none; }
+  .cmd { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+  .voice-list { display: flex; flex-direction: column; gap: 9px; }
+  .voice-item { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+  .voice-item .dot2 { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 7px; flex: none; }
+
+  details.q { border: 1px solid var(--line); border-radius: 7px; padding: 11px 14px; background: var(--surface); }
+  details.q + details.q { margin-top: 8px; }
+  details.q summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+  details.q .answer { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+  .summary { display: flex; flex-direction: column; gap: 16px; }
+  .summary h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 7px; font-weight: 600; }
+  .summary ul { margin: 0; padding-left: 19px; display: flex; flex-direction: column; gap: 5px; }
+  .summary li { font-size: 14px; }
+  .summary code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 3px; }
+
+  .footnote { font-size: 12.5px; color: var(--ink-3); line-height: 1.55; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+    .intake-brand, .intake-hero h2, .intake-hero p, .rhythm, .intake-actions, .intake-note { opacity: 1; }
+  }
+  @media (max-width: 780px) {
+    .shell { grid-template-columns: 1fr; }
+    /* Lying down, it is a header rather than a column, so it has to stop
+       being tall enough to scroll inside itself and just stick to the top. */
+    .rail {
+      border-right: 0; border-bottom: 1px solid var(--line);
+      flex-direction: row; flex-wrap: wrap; align-items: center;
+      gap: 14px; padding: 16px 18px;
+      max-height: none; overflow-y: visible; z-index: 20;
+    }
+    .nav { flex-direction: row; flex-wrap: wrap; } .nav .tally { display: none; }
+    /* The rail lies down at this width, and .rail-actions turned into a row
+       with it — but a flex row stretches its children to the tallest one, and
+       the tallest one is the whole sign-in block. Two buttons were being pulled
+       into 300px slivers with their labels wrapped down the middle, and the
+       palette swatches stacked into a column beside them.
+       align-items: center stops the stretch; the sign-in block takes a line of
+       its own, because it's a form and not a control. */
+    .rail-actions { margin-top: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .rail-actions .btn { flex: 0 0 auto; }
+    .chips { flex: 0 0 auto; }
+    .acct { flex: 1 0 100%; border-top: 0; padding-top: 0; margin-top: 0; }
+    .rail-note { display: none; }
+    .main { padding: 20px 18px 48px; }
+    .worklists { grid-template-columns: 1fr; }
+  }
+
+  /* ================= pricing =================
+     The only inverted surface in the app. Everything else is a cream card on a
+     sage ground; being asked to pay is a different kind of moment, so it gets a
+     different kind of object — a green slab with its own type scale, carrying
+     the same palette so it still belongs here.
+
+     The price is set in the mono numerals the Mirror uses for measurements,
+     because that is what this app does: it puts a number on something and
+     tells you what the number means. A price is just one more measurement. */
+  .pricing {
+    --pay-bg: var(--pay);
+    --pay-ink: #f0f4ea; --pay-ink-2: rgba(240,244,234,.72);
+    --pay-line: rgba(240,244,234,.15); --pay-flag: #d8ab54;
+    position: relative; overflow: hidden;
+    background: var(--pay-bg); color: var(--pay-ink);
+    border-radius: 14px; padding: 24px 26px 20px; box-shadow: var(--shadow-lg);
+  }
+  /* In the dark the page is already near-black, so the slab needs an edge to
+     hold its shape. The colour itself comes from the palette's --pay. */
+  :root:not([data-theme="light"]) .pricing { border: 1px solid var(--accent-soft); }
+  /* The ruler edge from the panel headers, carried onto the slab. */
+  .pricing::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
+    background: repeating-linear-gradient(to right, var(--pay-line) 0 1px, transparent 1px 11px);
+  }
+  .pay-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .pay-eyebrow { font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--pay-ink-2); }
+  /* The one serif in the app, and only here. Every panel header is mono
+     because it labels an instrument; this line is the app talking to you
+     about money, so it's allowed to sound like a person. */
+  .pay-head h3 { margin: 6px 0 0; font-family: var(--serif);
+    font-size: 23px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; color: var(--pay-ink); }
+  .pay-head p { margin: 5px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--pay-ink-2); max-width: 48ch; }
+
+  .cadence { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--pay-line); border-radius: 999px; flex: none; }
+  .cadence button { border: 0; background: transparent; color: var(--pay-ink-2); cursor: pointer;
+    font: inherit; font-size: 12.5px; padding: 5px 13px; border-radius: 999px; transition: background .15s, color .15s; }
+  .cadence button[aria-pressed="true"] { background: rgba(240,244,234,.13); color: var(--pay-ink); }
+  .cadence button:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+
+  .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+  .plan { padding: 0 22px; }
+  .plan:first-child { padding-left: 0; }
+  .plan:last-child { padding-right: 0; }
+  .plan + .plan { border-left: 1px solid var(--pay-line); }
+  /* Fixed height so the flag chip on one column can't push its price a row
+     lower than the other. Comparing two prices means reading across. */
+  .plan-top { display: flex; align-items: center; gap: 9px; min-height: 22px; }
+  .plan-name { font-family: var(--mono);
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--pay-ink-2); }
+  .flag { font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--pay-flag); background: rgba(216,171,84,.15); border-radius: 999px; padding: 3px 8px; }
+  .price { display: flex; align-items: baseline; gap: 8px; margin-top: 10px;
+    font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .price .amount { font-size: clamp(32px, 4.4vw, 44px); line-height: 1; letter-spacing: -.03em; }
+  .price .per { font-size: 12.5px; letter-spacing: .04em; color: var(--pay-ink-2); }
+  .saving { margin-top: 6px; font-size: 12px; color: var(--pay-flag); min-height: 1.2em; }
+  .plan-says { margin: 9px 0 0; font-size: 13px; line-height: 1.5; color: var(--pay-ink-2); }
+
+  .plan ul { list-style: none; margin: 15px 0 0; padding: 0; display: grid; gap: 7px; }
+  .plan li { display: flex; gap: 9px; align-items: baseline; font-size: 13.5px; }
+  .plan li .mark { font-family: var(--mono); font-size: 12px; width: 10px; flex: none; color: var(--pay-flag); }
+  .plan li[data-in="no"] { color: var(--pay-ink-2); opacity: .58; }
+  .plan li[data-in="no"] .mark { color: var(--pay-ink-2); }
+
+  .pay-btn { width: 100%; margin-top: 17px; border: 0; border-radius: 9px; padding: 11px 14px;
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    background: rgba(240,244,234,.13); color: var(--pay-ink); transition: background .15s, filter .15s; }
+  .pay-btn:hover { background: rgba(240,244,234,.2); }
+  .plan[data-flag="true"] .pay-btn { background: var(--pay-flag); color: #1d1608; }
+  .plan[data-flag="true"] .pay-btn:hover { filter: brightness(1.07); background: var(--pay-flag); }
+  .pay-btn:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+
+  .pay-free { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--pay-line);
+    font-size: 13px; color: var(--pay-ink-2); }
+  .pay-free b { color: var(--pay-ink); font-weight: 600; }
+  .pay-foot { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; margin-top: 12px;
+    font-size: 12.5px; color: var(--pay-ink-2); }
+  .pay-foot input { flex: 0 1 260px; min-width: 0; background: rgba(0,0,0,.22); color: var(--pay-ink);
+    border: 1px solid var(--pay-line); border-radius: 8px; padding: 8px 10px;
+    font-family: var(--mono); font-size: 12.5px; }
+  .pay-foot input::placeholder { color: var(--pay-ink-2); opacity: .7; }
+  .pay-foot input:focus-visible, .pay-btn:focus-visible { outline: 2px solid var(--pay-flag); outline-offset: 2px; }
+  .pay-foot button { flex: none; background: transparent; color: var(--pay-ink); border: 1px solid var(--pay-line);
+    border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .pay-foot button:hover { background: rgba(240,244,234,.09); }
+  .pay-note { margin: 10px 0 0; font-size: 12.5px; color: var(--pay-ink-2); }
+
+  @media (max-width: 720px) {
+    .plans { grid-template-columns: 1fr; }
+    .plan { padding: 0; }
+    .plan + .plan { border-left: 0; border-top: 1px solid var(--pay-line); margin-top: 20px; padding-top: 20px; }
+  }
