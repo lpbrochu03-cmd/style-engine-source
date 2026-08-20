@@ -54,6 +54,7 @@ an S3 bucket. There is no build step, no dependency, and nothing to configure.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -170,7 +171,19 @@ def main(argv: list[str] | None = None) -> None:
         shown = out.relative_to(ROOT)
     except ValueError:
         shown = out
-    print(f"wrote {shown} ({kb:.0f} KB, one file, no dependencies)")
+    # "no dependencies" stopped being true the day the faces were self-hosted:
+    # the page asks for five .woff2 files beside it. Missing, it still renders —
+    # in the fallback stack, looking almost right — so the build says which it
+    # is rather than leaving it to be noticed in a screenshot.
+    fonts = sorted(set(re.findall(r"url\('([^']*\.woff2)'\)", out.read_text(encoding="utf-8"))))
+    missing = [f for f in fonts if not (out.parent / f).exists()]
+    print(f"wrote {shown} ({kb:.0f} KB, one HTML file)")
+    if fonts and not missing:
+        print(f"fonts: {len(fonts)} found beside it, self-hosted, no third-party requests")
+    elif missing:
+        print(f"fonts: {len(missing)} of {len(fonts)} NOT found next to the page:")
+        print(f"  it wants them at {out.parent.joinpath(fonts[0]).parent}")
+        print("  without them the type falls back to system faces and nothing errors.")
     if api:
         print(f"talks to: {api}")
         print(f"  that server needs STYLE_ENGINE_ORIGINS set to the host you put this on,")

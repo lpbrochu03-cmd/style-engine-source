@@ -134,5 +134,29 @@ check("and both boxes ask through one function",
       and APP.count('fetch("/account/signin"') == 1,
       "two copies of a sign-in flow is two places to fix it")
 
+print("")
+print("every channel's tally is wired to something")
+# Draft Feedback shipped to the live app reading "1" - a literal in the markup
+# that no code ever touched, sitting in a row of readouts that are all real
+# counts. A number nobody set is worse than no number: it reads as a fact.
+TALLY = re.compile(
+    'data-panel="([a-z]+)"[^>]*>[^<]*<span class="tally"[^>]*>([^<]*)</span>')
+tallies = TALLY.findall(APP)
+check("the nav has a tally for every channel", len(tallies) >= 5,
+      f"found {len(tallies)}")
+for panel, initial in tallies:
+    # mirror ships an em dash it replaces with the document count; compose
+    # ships a word, because that one is a label rather than a count.
+    if panel in ("mirror", "compose"):
+        continue
+    check(f"{panel}'s tally starts empty rather than asserting a number",
+          initial.strip() == "",
+          f'ships as "{initial.strip()}"')
+check("and one helper sets them all",
+      APP.count("function setTally") == 1
+      and '.nav button[data-panel="store"] .tally' not in APP
+      and '.nav button[data-panel="queue"] .tally' not in APP,
+      "hand-rolled copies are how one of them stopped being updated")
+
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)
