@@ -7,6 +7,7 @@ it to what it was supposed to render — an empty box is still a box.
 Run against the source rather than a browser: these are all questions about
 what the stylesheet says, and the answers don't need a rendering engine.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -28,9 +29,21 @@ def check(label, cond, detail=""):
 
 
 print("\ndark is the default, not the fallback")
-root = APP.split(":root {", 1)[1].split("}", 1)[0]
+# Find the rule that actually decides, rather than the first ":root {" in the
+# file. Since the CSS was lifted into theme.css and theme-app.css, several
+# unqualified :root blocks are inlined here — the palette's raw values, the
+# app's depth tokens, the type stack — and exactly one of them maps --ground.
+# Splitting on the first one found the depth tokens and called dark broken.
+BARE_ROOT = re.compile(r"(?m)^:root\s*\{([^}]*)\}")
+deciding = [b for b in BARE_ROOT.findall(APP) if "--ground:" in b]
+check("one bare :root decides the palette, not several",
+      len(deciding) == 1, f"{len(deciding)} unqualified :root blocks assign --ground")
+root = deciding[0] if deciding else ""
 check("the app's bare :root resolves to the dark set",
-      "--d-ground" in root and "--l-ground" not in root, root.strip()[:120])
+      "var(--d-ground)" in root and "var(--l-ground)" not in root, root.strip()[:120])
+check("and the browser's own furniture is told to go dark with it",
+      "color-scheme: dark" in root,
+      "scrollbars and <select> menus render light on a black page otherwise")
 check("daylight needs an explicit choice", ':root[data-theme="light"]' in APP)
 # The back room isn't in this scheme at all any more — it's hardcoded red and
 # black, so "does it default to dark" is the wrong question to ask it. That it
